@@ -1,0 +1,2423 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍍 ระบบแผงสับปะรด</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --green-dark: #1B4332;
+  --green-mid: #2D6A4F;
+  --green-light: #52B788;
+  --yellow: #F5A623;
+  --yellow-light: #FFF3CD;
+  --cream: #FFF8EC;
+  --red: #E63946;
+  --blue: #2B6CB0;
+  --gray-dark: #2D3748;
+  --gray-mid: #718096;
+  --gray-light: #EDF2F7;
+  --white: #FFFFFF;
+  --shadow: 0 2px 12px rgba(0,0,0,0.10);
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Sarabun', sans-serif; background: var(--cream); color: var(--gray-dark); min-height: 100vh; }
+
+/* ===== HEADER ===== */
+.app-header {
+  background: linear-gradient(135deg, var(--green-dark) 0%, var(--green-mid) 100%);
+  color: white; padding: 0;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 2px 16px rgba(27,67,50,0.3);
+}
+.header-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; }
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-icon { font-size: 2rem; }
+.logo-text { font-size: 1.1rem; font-weight: 700; line-height: 1.2; }
+.logo-sub { font-size: 0.72rem; opacity: 0.8; font-weight: 400; }
+.header-user { display: flex; align-items: center; gap: 8px; }
+.user-badge { background: rgba(255,255,255,0.18); border-radius: 20px; padding: 6px 14px; font-size: 0.82rem; cursor: pointer; transition: background 0.2s; }
+.user-badge:hover { background: rgba(255,255,255,0.28); }
+.logout-btn { background: rgba(230,57,70,0.8); color: white; border: none; border-radius: 20px; padding: 6px 14px; font-size: 0.82rem; cursor: pointer; font-family: 'Sarabun', sans-serif; transition: background 0.2s; }
+.logout-btn:hover { background: var(--red); }
+
+/* Price bar */
+.price-bar {
+  background: rgba(0,0,0,0.25); padding: 8px 20px;
+  display: flex; gap: 20px; overflow-x: auto; align-items: center;
+}
+.price-item { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.price-label { font-size: 0.75rem; opacity: 0.8; }
+.price-val { font-size: 0.88rem; font-weight: 700; color: var(--yellow); }
+
+/* ===== NAV ===== */
+.main-nav {
+  background: var(--white); border-bottom: 2px solid var(--gray-light);
+  display: flex; overflow-x: auto; gap: 0;
+}
+.nav-btn {
+  flex: 0 0 auto; padding: 13px 18px; border: none; background: none;
+  font-family: 'Sarabun', sans-serif; font-size: 0.85rem; color: var(--gray-mid);
+  cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.2s;
+  white-space: nowrap; display: flex; align-items: center; gap: 5px;
+}
+.nav-btn.active { color: var(--green-dark); border-bottom-color: var(--yellow); font-weight: 600; }
+.nav-btn:hover { background: var(--gray-light); color: var(--green-dark); }
+
+/* ===== MAIN ===== */
+.main-content { padding: 20px; max-width: 960px; margin: 0 auto; }
+.page { display: none; }
+.page.active { display: block; }
+
+/* ===== CARDS ===== */
+.card {
+  background: var(--white); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px;
+}
+.card-title { font-size: 1rem; font-weight: 700; color: var(--green-dark); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat-card {
+  border-radius: var(--radius-sm); padding: 16px; text-align: center;
+}
+.stat-card.income { background: linear-gradient(135deg, #d4edda, #c3e6cb); }
+.stat-card.expense { background: linear-gradient(135deg, #f8d7da, #f5c6cb); }
+.stat-card.profit { background: linear-gradient(135deg, #fff3cd, #ffeaa7); }
+.stat-card.neutral { background: linear-gradient(135deg, #d1ecf1, #bee5eb); }
+.stat-label { font-size: 0.75rem; color: var(--gray-mid); margin-bottom: 4px; }
+.stat-value { font-size: 1.4rem; font-weight: 800; }
+.stat-card.income .stat-value { color: #155724; }
+.stat-card.expense .stat-value { color: #721c24; }
+.stat-card.profit .stat-value { color: #856404; }
+.stat-card.neutral .stat-value { color: #0c5460; }
+
+/* ===== FORMS ===== */
+.form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.form-group { display: flex; flex-direction: column; gap: 5px; }
+.form-group label { font-size: 0.8rem; font-weight: 600; color: var(--gray-dark); }
+.form-group input, .form-group select, .form-group textarea {
+  border: 1.5px solid #CBD5E0; border-radius: var(--radius-sm);
+  padding: 9px 12px; font-family: 'Sarabun', sans-serif; font-size: 0.88rem;
+  color: var(--gray-dark); background: var(--white); transition: border-color 0.2s;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline: none; border-color: var(--green-light);
+}
+.btn {
+  border: none; border-radius: var(--radius-sm); padding: 10px 20px;
+  font-family: 'Sarabun', sans-serif; font-size: 0.88rem; font-weight: 600;
+  cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn-primary { background: var(--green-dark); color: white; }
+.btn-primary:hover { background: var(--green-mid); }
+.btn-secondary { background: var(--gray-light); color: var(--gray-dark); }
+.btn-secondary:hover { background: #CBD5E0; }
+.btn-danger { background: var(--red); color: white; }
+.btn-danger:hover { opacity: 0.85; }
+.btn-warning { background: var(--yellow); color: white; }
+.btn-warning:hover { opacity: 0.85; }
+.btn-info { background: var(--blue); color: white; }
+.btn-sm { padding: 6px 12px; font-size: 0.78rem; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+/* ===== TABLE ===== */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+thead tr { background: var(--green-dark); color: white; }
+th { padding: 10px 12px; text-align: left; font-weight: 600; white-space: nowrap; }
+td { padding: 9px 12px; border-bottom: 1px solid var(--gray-light); vertical-align: middle; }
+tbody tr:hover { background: var(--cream); }
+tbody tr:last-child td { border-bottom: none; }
+.badge {
+  display: inline-block; padding: 3px 10px; border-radius: 20px;
+  font-size: 0.74rem; font-weight: 600;
+}
+.badge-income { background: #d4edda; color: #155724; }
+.badge-expense { background: #f8d7da; color: #721c24; }
+.badge-small { background: #e2e8f0; color: #2d3748; }
+.badge-medium { background: #bee3f8; color: #2b6cb0; }
+.badge-large { background: #fefcbf; color: #744210; }
+
+/* ===== AUTH ===== */
+.auth-wrap {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, var(--green-dark) 0%, #40916C 100%);
+  padding: 20px;
+}
+.auth-card {
+  background: white; border-radius: 20px; padding: 36px 32px;
+  width: 100%; max-width: 420px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.auth-logo { text-align: center; margin-bottom: 24px; }
+.auth-logo .big-icon { font-size: 3.5rem; }
+.auth-logo h1 { font-size: 1.4rem; font-weight: 800; color: var(--green-dark); margin-top: 8px; }
+.auth-logo p { font-size: 0.82rem; color: var(--gray-mid); margin-top: 4px; }
+.auth-tabs { display: flex; gap: 0; border-radius: var(--radius-sm); overflow: hidden; border: 1.5px solid var(--gray-light); margin-bottom: 20px; }
+.auth-tab {
+  flex: 1; padding: 10px; text-align: center; cursor: pointer;
+  font-size: 0.85rem; font-weight: 600; transition: all 0.2s;
+  border: none; background: var(--gray-light); color: var(--gray-mid); font-family: 'Sarabun', sans-serif;
+}
+.auth-tab.active { background: var(--green-dark); color: white; }
+.auth-form-group { margin-bottom: 14px; }
+.auth-form-group label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 5px; color: var(--gray-dark); }
+.auth-form-group input, .auth-form-group select {
+  width: 100%; border: 1.5px solid #CBD5E0; border-radius: var(--radius-sm);
+  padding: 11px 14px; font-family: 'Sarabun', sans-serif; font-size: 0.92rem;
+  transition: border-color 0.2s;
+}
+.auth-form-group input:focus, .auth-form-group select:focus { outline: none; border-color: var(--green-light); }
+.auth-btn {
+  width: 100%; padding: 13px; background: var(--green-dark); color: white;
+  border: none; border-radius: var(--radius-sm); font-family: 'Sarabun', sans-serif;
+  font-size: 1rem; font-weight: 700; cursor: pointer; transition: background 0.2s; margin-top: 6px;
+}
+.auth-btn:hover { background: var(--green-mid); }
+.auth-msg { font-size: 0.82rem; text-align: center; margin-top: 12px; color: var(--gray-mid); }
+.auth-divider { text-align: center; color: var(--gray-mid); font-size: 0.8rem; margin: 14px 0; }
+
+/* ===== LANDING (PUBLIC PRICE) SCREEN ===== */
+.landing-wrap {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, var(--green-dark) 0%, #40916C 100%);
+  padding: 20px;
+}
+.landing-card {
+  background: white; border-radius: 20px; padding: 36px 32px;
+  width: 100%; max-width: 480px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.landing-logo { text-align: center; margin-bottom: 22px; }
+.landing-logo .big-icon { font-size: 3.5rem; }
+.landing-logo h1 { font-size: 1.4rem; font-weight: 800; color: var(--green-dark); margin-top: 8px; }
+.landing-logo p { font-size: 0.82rem; color: var(--gray-mid); margin-top: 4px; }
+.landing-date {
+  text-align: center; font-size: 0.85rem; color: var(--gray-mid);
+  background: var(--gray-light); border-radius: 20px; padding: 6px 14px;
+  display: inline-block; margin: 0 auto 18px; width: 100%; text-align: center;
+}
+.landing-empty { text-align: center; color: var(--gray-mid); padding: 24px 8px; font-size: 0.9rem; }
+.landing-login-row {
+  display: flex; gap: 10px; justify-content: center; margin-top: 26px;
+  padding-top: 18px; border-top: 1px solid var(--gray-light);
+}
+.landing-login-btn {
+  flex: 1; max-width: 190px; background: var(--gray-light); color: var(--gray-dark);
+  border: none; border-radius: 20px; padding: 8px 12px; font-size: 0.76rem;
+  font-weight: 600; font-family: 'Sarabun', sans-serif; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  transition: all 0.2s;
+}
+.landing-login-btn:hover { background: var(--green-dark); color: white; }
+.auth-back-btn {
+  background: none; border: none; color: var(--gray-mid); font-size: 0.8rem;
+  font-family: 'Sarabun', sans-serif; cursor: pointer; margin-bottom: 14px;
+  display: flex; align-items: center; gap: 4px; padding: 0;
+}
+.auth-back-btn:hover { color: var(--green-dark); }
+
+/* ===== NOTIFICATION ===== */
+.notif-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 999;
+  align-items: center; justify-content: center;
+}
+.notif-overlay.show { display: flex; }
+.notif-box {
+  background: white; border-radius: 16px; padding: 28px 24px; max-width: 380px; width: 90%;
+  text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.3); animation: popIn 0.3s ease;
+}
+@keyframes popIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.notif-icon { font-size: 2.8rem; margin-bottom: 10px; }
+.notif-title { font-size: 1.1rem; font-weight: 700; color: var(--green-dark); margin-bottom: 6px; }
+.notif-body { font-size: 0.88rem; color: var(--gray-mid); margin-bottom: 16px; line-height: 1.6; }
+.notif-close { background: var(--green-dark); color: white; border: none; border-radius: 8px; padding: 10px 24px; font-family: 'Sarabun', sans-serif; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 24px; right: 24px; background: var(--green-dark); color: white;
+  padding: 12px 20px; border-radius: 10px; font-size: 0.88rem; font-weight: 600;
+  z-index: 9999; display: none; animation: slideIn 0.3s ease;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+}
+@keyframes slideIn { from { transform: translateX(50px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* Calc widget */
+.calc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.calc-size {
+  border: 2px solid var(--gray-light); border-radius: var(--radius-sm); padding: 14px; text-align: center;
+}
+.calc-size-name { font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; }
+.calc-size input { width: 100%; border: 1.5px solid #CBD5E0; border-radius: 6px; padding: 8px; text-align: center; font-family: 'Sarabun', sans-serif; font-size: 0.88rem; margin: 4px 0; }
+.calc-result { font-weight: 700; font-size: 1.1rem; color: var(--green-dark); margin-top: 6px; }
+
+/* Section title */
+.section-title { font-size: 1.1rem; font-weight: 700; color: var(--green-dark); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.empty-state { text-align: center; padding: 32px; color: var(--gray-mid); }
+.empty-icon { font-size: 2.5rem; margin-bottom: 8px; }
+
+/* Report */
+.report-header { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: flex-end; }
+.period-btn { padding: 7px 16px; border-radius: 20px; border: 2px solid var(--gray-light); background: white; cursor: pointer; font-family: 'Sarabun', sans-serif; font-size: 0.82rem; transition: all 0.2s; }
+.period-btn.active { border-color: var(--green-dark); background: var(--green-dark); color: white; font-weight: 600; }
+
+/* Print */
+@media print {
+  .app-header, .main-nav, .btn, .btn-row, .nav-btn, .no-print { display: none !important; }
+  .card { box-shadow: none; border: 1px solid #ccc; }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .main-content { padding: 12px; }
+  .form-row { grid-template-columns: 1fr 1fr; }
+  .calc-grid { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .auth-card { padding: 24px 18px; }
+}
+
+.highlight-row { background: #fffbf0 !important; }
+.text-income { color: #155724; font-weight: 600; }
+.text-expense { color: #721c24; font-weight: 600; }
+.text-profit { color: #856404; font-weight: 700; }
+.divider { border: none; border-top: 1.5px solid var(--gray-light); margin: 16px 0; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.74rem; font-weight: 600; margin-right: 4px; }
+.tag-sm { background: #e8f5e9; color: #2e7d32; }
+.tag-md { background: #e3f2fd; color: #1565c0; }
+.tag-lg { background: #fff3e0; color: #e65100; }
+</style>
+</head>
+<body>
+
+<!-- ===== LANDING SCREEN (วันนี้ราคาสับปะรดเท่าไหร่) ===== -->
+<div id="landingScreen" class="landing-wrap">
+  <div class="landing-card">
+    <div class="landing-logo">
+      <div class="big-icon">🍍</div>
+      <h1>ราคาสับปะรดวันนี้</h1>
+      <p>ราคาประกาศโดยเจ้าของแผง</p>
+    </div>
+    <div class="landing-date" id="landingDate">-</div>
+    <div class="calc-grid" id="landingPriceDisplay"></div>
+    <div class="landing-login-row">
+      <button class="landing-login-btn" onclick="showAuthScreen('owner')">🏪 เข้าสู่ระบบเจ้าของแผง</button>
+      <button class="landing-login-btn" onclick="showAuthScreen('customer')">👤 เข้าสู่ระบบลูกค้า</button>
+    </div>
+    <div style="text-align:center;margin-top:14px;">
+      <button class="btn btn-secondary btn-sm" onclick="openSupabaseModal()" id="landingDbStatusBtn">⚙️ ฐานข้อมูล: Local / Supabase</button>
+    </div>
+    <div id="landingOfflineBanner" style="display:none;background:#fff3cd;border:1px solid #ffeaa7;color:#856404;padding:8px 12px;border-radius:8px;margin-top:12px;font-size:0.8rem;text-align:center;">
+      ⚠️ ยังไม่ได้เชื่อมต่อ Supabase Cloud (ข้อมูลจะถูกบันทึกแค่ในเครื่อง) <br><a href="javascript:void(0)" onclick="openSupabaseModal()" style="color:#1b4332;font-weight:700;text-decoration:underline;">คลิกตรงนี้เพื่อตั้งค่า Supabase</a>
+    </div>
+  </div>
+</div>
+
+<!-- ===== AUTH SCREEN ===== -->
+<div id="authScreen" class="auth-wrap" style="display:none;">
+  <div class="auth-card">
+    <button class="auth-back-btn" onclick="backToLanding()">← กลับไปหน้าราคาสับปะรด</button>
+    <div class="auth-logo">
+      <div class="big-icon">🍍</div>
+      <h1>ระบบแผงสับปะรด</h1>
+      <p>บันทึกรายรับ-รายจ่าย อัจฉริยะ</p>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchRole('owner')">🏪 เจ้าของแผง</button>
+      <button class="auth-tab" onclick="switchRole('customer')">👤 ลูกค้า</button>
+    </div>
+    <div id="ownerAuth">
+      <div class="auth-divider">— เข้าสู่ระบบด้วยอีเมล —</div>
+      <div class="auth-form-group">
+        <label>อีเมล</label>
+        <input type="email" id="ownerEmail" placeholder="กรอกอีเมลของคุณ">
+      </div>
+      <button class="auth-btn" onclick="ownerLogin()">🔓 เข้าสู่ระบบ / สมัครบัญชีใหม่</button>
+      <p class="auth-msg">ถ้าอีเมลนี้ยังไม่มีในระบบ จะสมัครบัญชีให้อัตโนมัติ</p>
+    </div>
+    <div id="customerAuth" style="display:none;">
+      <div class="auth-divider">— เข้าสู่ระบบด้วยชื่อ-นามสกุล + เบอร์โทร —</div>
+      <div class="auth-form-group">
+        <label>ชื่อ-นามสกุล</label>
+        <input type="text" id="custName" placeholder="เช่น สมชาย ใจดี">
+      </div>
+      <div class="auth-form-group">
+        <label>เบอร์โทรศัพท์</label>
+        <input type="tel" id="custPhone" placeholder="เช่น 0812345678">
+      </div>
+      <button class="auth-btn" onclick="customerLogin()">🔓 เข้าสู่ระบบ / สมัครบัญชีใหม่</button>
+      <p class="auth-msg">ถ้าไม่มีในระบบ จะสมัครบัญชีให้อัตโนมัติ</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MAIN APP ===== -->
+<div id="mainApp" style="display:none;">
+  <div class="app-header">
+    <div class="header-top">
+      <div class="logo">
+        <span class="logo-icon">🍍</span>
+        <div>
+          <div class="logo-text">แผงสับปะรด</div>
+          <div class="logo-sub">ระบบบันทึกรายรับ-รายจ่าย</div>
+        </div>
+      </div>
+      <div class="header-user">
+        <button class="btn btn-secondary btn-sm" onclick="openSupabaseModal()" id="headerDbStatusBtn" style="font-size:0.75rem;padding:4px 10px;">⚙️ Supabase</button>
+        <span class="user-badge" id="headerUserName">👤 ผู้ใช้</span>
+        <button class="logout-btn" onclick="logout()">ออก</button>
+      </div>
+    </div>
+    <div class="price-bar" id="priceBar">
+      <div class="price-item"><span class="price-label">🍍 ลูกเล็ก:</span><span class="price-val" id="pbSmall">-</span></div>
+      <div class="price-item"><span class="price-label">🍍 ลูกกลาง:</span><span class="price-val" id="pbMedium">-</span></div>
+      <div class="price-item"><span class="price-label">🍍 ลูกใหญ่:</span><span class="price-val" id="pbLarge">-</span></div>
+      <div class="price-item"><span class="price-label">📅 วันที่:</span><span class="price-val" id="pbDate">-</span></div>
+    </div>
+  </div>
+
+  <!-- OWNER NAV -->
+  <nav class="main-nav" id="ownerNav">
+    <button class="nav-btn active" onclick="showPage('dashboard','ownerNav',this)">📊 แดชบอร์ด</button>
+    <button class="nav-btn" onclick="showPage('priceSet','ownerNav',this)">💰 ตั้งราคา</button>
+    <button class="nav-btn" onclick="showPage('transaction','ownerNav',this)">📝 รายรับ-รายจ่าย</button>
+    <button class="nav-btn" onclick="showPage('saleRecord','ownerNav',this)">🍍 บันทึกขายล้ง</button>
+    <button class="nav-btn" onclick="showPage('report','ownerNav',this)">📈 รายงาน</button>
+    <button class="nav-btn" onclick="showPage('customers','ownerNav',this)">👥 ลูกค้า</button>
+    <button class="nav-btn" onclick="showPage('search','ownerNav',this)">🔍 ค้นหา</button>
+  </nav>
+
+  <!-- CUSTOMER NAV -->
+  <nav class="main-nav" id="customerNav" style="display:none;">
+    <button class="nav-btn active" onclick="showPage('custHome','customerNav',this)">🏠 หน้าหลัก</button>
+    <button class="nav-btn" onclick="showPage('custCalc','customerNav',this)">🧮 คำนวณราคา</button>
+    <button class="nav-btn" onclick="showPage('custHistory','customerNav',this)">📋 ประวัติขาย</button>
+    <button class="nav-btn" onclick="showPage('custProfile','customerNav',this)">👤 โปรไฟล์</button>
+  </nav>
+
+  <div class="main-content">
+    <div id="offlineNoticeBanner" style="display:none;background:#fff3cd;border:1px solid #ffeaa7;color:#856404;padding:10px 16px;border-radius:10px;margin-bottom:16px;font-size:0.85rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <span>⚠️ <b>ระบบอยู่ในโหมด Offline (บันทึกในเครื่อง)</b> ข้อมูลที่คุณกรอกจะไม่ขึ้นใน Supabase จนกว่าจะตั้งค่า API Key</span>
+      <button class="btn btn-warning btn-sm" onclick="openSupabaseModal()" style="font-size:0.78rem;padding:4px 10px;font-weight:700;">⚡ ตั้งค่า Supabase ทันที</button>
+    </div>
+
+    <!-- ========== OWNER PAGES ========== -->
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="section-title">📊 แดชบอร์ดภาพรวมวันนี้</div>
+      <div class="stats-grid" id="dashStats"></div>
+      <div class="card">
+        <div class="card-title">📋 รายการล่าสุด (10 รายการ)</div>
+        <div class="table-wrap"><table id="dashRecentTable">
+          <thead><tr><th>วันที่</th><th>รายการ</th><th>ประเภท</th><th>จำนวนเงิน</th></tr></thead>
+          <tbody id="dashRecentBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- PRICE SET -->
+    <div class="page" id="page-priceSet">
+      <div class="section-title">💰 ประกาศราคารับซื้อสับปะรดประจำวัน</div>
+      <div class="card">
+        <div class="form-row">
+          <div class="form-group">
+            <label>📅 วันที่ประกาศ</label>
+            <input type="date" id="priceDate">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>🍍 ราคาลูกเล็ก (บาท/กก.)</label>
+            <input type="number" id="priceSmall" placeholder="0.00" step="0.01" min="0">
+          </div>
+          <div class="form-group">
+            <label>🍍 ราคาลูกกลาง (บาท/กก.)</label>
+            <input type="number" id="priceMedium" placeholder="0.00" step="0.01" min="0">
+          </div>
+          <div class="form-group">
+            <label>🍍 ราคาลูกใหญ่ (บาท/กก.)</label>
+            <input type="number" id="priceLarge" placeholder="0.00" step="0.01" min="0">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="savePrice()">💾 บันทึกราคา</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">📜 ประวัติราคา</div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>วันที่</th><th>ลูกเล็ก</th><th>ลูกกลาง</th><th>ลูกใหญ่</th><th>จัดการ</th></tr></thead>
+          <tbody id="priceHistoryBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- TRANSACTION -->
+    <div class="page" id="page-transaction">
+      <div class="section-title">📝 บันทึกรายรับ-รายจ่าย</div>
+      <div class="card">
+        <div class="form-row">
+          <div class="form-group">
+            <label>📅 วันที่</label>
+            <input type="date" id="txDate">
+          </div>
+          <div class="form-group">
+            <label>ประเภท</label>
+            <select id="txType">
+              <option value="income">💚 รายรับ</option>
+              <option value="expense">🔴 รายจ่าย</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>หมวดหมู่</label>
+            <select id="txCategory">
+              <option value="ขายสับปะรด">🍍 ขายสับปะรด</option>
+              <option value="ค่าแรง">👷 ค่าแรง</option>
+              <option value="ค่าขนส่ง">🚛 ค่าขนส่ง</option>
+              <option value="ค่าน้ำ-ไฟ">💡 ค่าน้ำ-ไฟ</option>
+              <option value="ซื้อสับปะรด">🛒 ซื้อสับปะรด</option>
+              <option value="อุปกรณ์">🔧 อุปกรณ์</option>
+              <option value="อื่นๆ">📌 อื่นๆ</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>รายการ / คำอธิบาย</label>
+            <input type="text" id="txDesc" placeholder="อธิบายรายการ...">
+          </div>
+          <div class="form-group">
+            <label>จำนวนเงิน (บาท)</label>
+            <input type="number" id="txAmount" placeholder="0.00" step="0.01" min="0">
+          </div>
+          <div class="form-group">
+            <label>ลูกค้า (ถ้ามี)</label>
+            <select id="txCustomer"><option value="">-- ไม่ระบุ --</option></select>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveTransaction()">💾 บันทึก</button>
+          <button class="btn btn-secondary" onclick="clearTxForm()">🗑️ ล้าง</button>
+        </div>
+      </div>
+      <hr class="divider">
+      <div class="section-title">📋 รายการทั้งหมด</div>
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+          <input type="date" id="txFilterDate" oninput="renderTxTable()" style="border:1.5px solid #CBD5E0;border-radius:8px;padding:7px 12px;font-family:'Sarabun',sans-serif;font-size:0.85rem;">
+          <button class="btn btn-secondary btn-sm" onclick="document.getElementById('txFilterDate').value='';renderTxTable()">แสดงทั้งหมด</button>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>วันที่</th><th>รายการ</th><th>ประเภท</th><th>หมวด</th><th>ลูกค้า</th><th>จำนวนเงิน</th><th>จัดการ</th></tr></thead>
+          <tbody id="txTableBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- SALE RECORD (ขายล้ง) -->
+    <div class="page" id="page-saleRecord">
+      <div class="section-title">🍍 บันทึกการขายสับปะรดให้ล้ง</div>
+      <div class="card">
+        <div class="form-row">
+          <div class="form-group">
+            <label>📅 วันที่นำมาขาย</label>
+            <input type="date" id="saleDate">
+          </div>
+          <div class="form-group">
+            <label>👤 เลือกลูกค้า</label>
+            <select id="saleCustomer"><option value="">-- ไม่ระบุ --</option></select>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table style="margin-bottom:12px;">
+            <thead><tr style="background:var(--green-dark);color:white;">
+              <th>ขนาด</th><th>จำนวน (ลูก)</th><th>น้ำหนัก (กก.)</th><th>ราคา/กก.</th><th>ยอดเงิน</th>
+            </tr></thead>
+            <tbody>
+              <tr class="highlight-row">
+                <td><span class="tag tag-sm">ลูกเล็ก</span></td>
+                <td><input type="number" id="saleSmallQty" min="0" placeholder="0" oninput="calcSaleTotal()" style="width:80px;border:1.5px solid #CBD5E0;border-radius:6px;padding:6px;font-family:'Sarabun',sans-serif;"></td>
+                <td><input type="number" id="saleSmallWt" min="0" step="0.01" placeholder="0.00" oninput="calcSaleTotal()" style="width:90px;border:1.5px solid #CBD5E0;border-radius:6px;padding:6px;font-family:'Sarabun',sans-serif;"></td>
+                <td id="saleSmallPrice">-</td>
+                <td id="saleSmallTotal" class="text-income">0.00</td>
+              </tr>
+              <tr class="highlight-row">
+                <td><span class="tag tag-md">ลูกกลาง</span></td>
+                <td><input type="number" id="saleMediumQty" min="0" placeholder="0" oninput="calcSaleTotal()" style="width:80px;border:1.5px solid #CBD5E0;border-radius:6px;padding:6px;font-family:'Sarabun',sans-serif;"></td>
+                <td><input type="number" id="saleMediumWt" min="0" step="0.01" placeholder="0.00" oninput="calcSaleTotal()" style="width:90px;border:1.5px solid #CBD5E0;border-radius:6px;padding:6px;font-family:'Sarabun',sans-serif;"></td>
+                <td id="saleMediumPrice">-</td>
+                <td id="saleMediumTotal" class="text-income">0.00</td>
+              </tr>
+              <tr class="highlight-row">
+                <td><span class="tag tag-lg">ลูกใหญ่</span></td>
+                <td><input type="number" id="saleLargeQty" min="0" placeholder="0" oninput="calcSaleTotal()" style="width:80px;border:1.5px solid #CBD5E0;border-radius:6px;padding:6px;font-family:'Sarabun',sans-serif;"></td>
+                <td><input type="number" id="saleLargeWt" min="0" step="0.01" placeholder="0.00" oninput="calcSaleTotal()" style="width:90px;border:1.5px solid #CBD5E0;border-radius:6px;padding:6px;font-family:'Sarabun',sans-serif;"></td>
+                <td id="saleLargePrice">-</td>
+                <td id="saleLargeTotal" class="text-income">0.00</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card" style="background:var(--yellow-light);border:2px solid var(--yellow);">
+          <div class="flex-between">
+            <span style="font-weight:700;">รวมทั้งหมด:</span>
+            <span id="saleGrandTotal" style="font-size:1.4rem;font-weight:800;color:var(--green-dark);">฿ 0.00</span>
+          </div>
+          <div class="flex-between" style="margin-top:6px;">
+            <span style="font-size:0.82rem;color:var(--gray-mid);">จำนวนสับปะรดรวม:</span>
+            <span id="saleTotalQty" style="font-weight:700;">0 ลูก</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveSaleRecord()">💾 บันทึกการขาย</button>
+          <button class="btn btn-secondary" onclick="clearSaleForm()">🗑️ ล้าง</button>
+        </div>
+      </div>
+      <hr class="divider">
+      <div class="section-title">📋 ประวัติการขายล้ง</div>
+      <div class="card">
+        <div class="table-wrap"><table>
+          <thead><tr><th>วันที่</th><th>ลูกค้า</th><th>ลูกเล็ก</th><th>ลูกกลาง</th><th>ลูกใหญ่</th><th>รวมลูก</th><th>ยอดเงิน</th><th>จัดการ</th></tr></thead>
+          <tbody id="saleHistoryBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- REPORT -->
+    <div class="page" id="page-report">
+      <div class="section-title">📈 รายงานสรุปรายรับ-รายจ่าย</div>
+      <div class="report-header">
+        <button class="period-btn active" onclick="setReportPeriod('day',this)">วันนี้</button>
+        <button class="period-btn" onclick="setReportPeriod('month',this)">เดือนนี้</button>
+        <button class="period-btn" onclick="setReportPeriod('year',this)">ปีนี้</button>
+        <button class="period-btn" onclick="setReportPeriod('custom',this)">กำหนดเอง</button>
+        <div id="customDateRange" style="display:none;display:flex;gap:8px;align-items:center;">
+          <input type="date" id="reportFrom" oninput="generateReport()" style="border:1.5px solid #CBD5E0;border-radius:8px;padding:7px 10px;font-family:'Sarabun',sans-serif;font-size:0.82rem;">
+          <span>ถึง</span>
+          <input type="date" id="reportTo" oninput="generateReport()" style="border:1.5px solid #CBD5E0;border-radius:8px;padding:7px 10px;font-family:'Sarabun',sans-serif;font-size:0.82rem;">
+        </div>
+      </div>
+      <div class="stats-grid" id="reportStats"></div>
+      <div class="card" id="reportDetail">
+        <div class="card-title">รายละเอียดรายการ</div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>วันที่</th><th>รายการ</th><th>ประเภท</th><th>จำนวนเงิน</th></tr></thead>
+          <tbody id="reportBody"></tbody>
+        </table></div>
+      </div>
+      <div class="btn-row no-print">
+        <button class="btn btn-info" onclick="window.print()">🖨️ พิมพ์รายงาน</button>
+        <button class="btn btn-secondary" onclick="exportCSV()">📤 ส่งออก CSV</button>
+      </div>
+    </div>
+
+    <!-- CUSTOMERS -->
+    <div class="page" id="page-customers">
+      <div class="section-title">👥 รายชื่อลูกค้า</div>
+      <div class="card">
+        <div class="table-wrap"><table>
+          <thead><tr><th>#</th><th>ชื่อ-นามสกุล</th><th>เบอร์โทร</th><th>วันที่สมัคร</th><th>ยอดขายรวม</th></tr></thead>
+          <tbody id="customersBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- SEARCH -->
+    <div class="page" id="page-search">
+      <div class="section-title">🔍 ค้นหาข้อมูล</div>
+      <div class="card">
+        <div class="form-row">
+          <div class="form-group" style="grid-column:1/-1;">
+            <label>ค้นหา (ชื่อรายการ, หมวด, จำนวน)</label>
+            <input type="text" id="searchQuery" placeholder="พิมพ์คำค้นหา..." oninput="doSearch()">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>จากวันที่</label>
+            <input type="date" id="searchFrom" oninput="doSearch()">
+          </div>
+          <div class="form-group">
+            <label>ถึงวันที่</label>
+            <input type="date" id="searchTo" oninput="doSearch()">
+          </div>
+          <div class="form-group">
+            <label>ประเภท</label>
+            <select id="searchType" onchange="doSearch()">
+              <option value="">ทั้งหมด</option>
+              <option value="income">รายรับ</option>
+              <option value="expense">รายจ่าย</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="table-wrap"><table>
+          <thead><tr><th>วันที่</th><th>รายการ</th><th>ประเภท</th><th>หมวด</th><th>จำนวนเงิน</th></tr></thead>
+          <tbody id="searchBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- ========== CUSTOMER PAGES ========== -->
+
+    <!-- CUST HOME -->
+    <div class="page" id="page-custHome">
+      <div class="section-title">🏠 ยินดีต้อนรับ <span id="custWelcomeName"></span></div>
+      <div class="card" style="background:linear-gradient(135deg,#e8f5e9,#c8e6c9);border:none;">
+        <div class="card-title" style="font-size:1.1rem;">💰 ราคารับซื้อสับปะรดวันนี้</div>
+        <div class="calc-grid" id="custPriceDisplay"></div>
+      </div>
+      <div class="stats-grid" id="custStats"></div>
+      <div class="card">
+        <div class="card-title">🔔 การแจ้งเตือนจากแผง</div>
+        <div id="custNotifList"></div>
+      </div>
+    </div>
+
+    <!-- CUST CALC -->
+    <div class="page" id="page-custCalc">
+      <div class="section-title">🧮 คำนวณราคาสับปะรด</div>
+      <div class="card">
+        <p style="font-size:0.85rem;color:var(--gray-mid);margin-bottom:16px;">กรอกน้ำหนัก (กก.) เพื่อคำนวณราคาตามราคาประกาศวันนี้</p>
+        <div class="calc-grid">
+          <div class="calc-size">
+            <div class="calc-size-name">🍍 ลูกเล็ก</div>
+            <div style="font-size:0.75rem;color:var(--gray-mid);">ราคา: <span id="calcSmallPrice">-</span> บาท/กก.</div>
+            <input type="number" id="calcSmallWt" placeholder="น้ำหนัก กก." oninput="calcPrice()">
+            <input type="number" id="calcSmallQty" placeholder="จำนวนลูก" oninput="calcPrice()">
+            <div class="calc-result" id="calcSmallResult">฿ 0.00</div>
+          </div>
+          <div class="calc-size">
+            <div class="calc-size-name">🍍 ลูกกลาง</div>
+            <div style="font-size:0.75rem;color:var(--gray-mid);">ราคา: <span id="calcMediumPrice">-</span> บาท/กก.</div>
+            <input type="number" id="calcMediumWt" placeholder="น้ำหนัก กก." oninput="calcPrice()">
+            <input type="number" id="calcMediumQty" placeholder="จำนวนลูก" oninput="calcPrice()">
+            <div class="calc-result" id="calcMediumResult">฿ 0.00</div>
+          </div>
+          <div class="calc-size">
+            <div class="calc-size-name">🍍 ลูกใหญ่</div>
+            <div style="font-size:0.75rem;color:var(--gray-mid);">ราคา: <span id="calcLargePrice">-</span> บาท/กก.</div>
+            <input type="number" id="calcLargeWt" placeholder="น้ำหนัก กก." oninput="calcPrice()">
+            <input type="number" id="calcLargeQty" placeholder="จำนวนลูก" oninput="calcPrice()">
+            <div class="calc-result" id="calcLargeResult">฿ 0.00</div>
+          </div>
+        </div>
+        <div class="card" style="background:var(--yellow-light);border:2px solid var(--yellow);margin-top:16px;">
+          <div class="flex-between">
+            <span style="font-weight:700;font-size:1rem;">รวมยอดเงินทั้งหมด:</span>
+            <span id="calcGrandTotal" style="font-size:1.5rem;font-weight:800;color:var(--green-dark);">฿ 0.00</span>
+          </div>
+        </div>
+        <p style="font-size:0.78rem;color:var(--gray-mid);margin-top:8px;">* การคำนวณนี้เป็นการประมาณราคาเท่านั้น ไม่ส่งการแจ้งเตือนถึงเจ้าของแผง</p>
+      </div>
+    </div>
+
+    <!-- CUST HISTORY -->
+    <div class="page" id="page-custHistory">
+      <div class="section-title">📋 ประวัติการขายสับปะรดของฉัน</div>
+      <div class="stats-grid" id="custHistoryStats"></div>
+      <div class="card">
+        <div class="table-wrap"><table>
+          <thead><tr><th>วันที่</th><th>ลูกเล็ก</th><th>ลูกกลาง</th><th>ลูกใหญ่</th><th>รวมลูก</th><th>ยอดเงิน</th></tr></thead>
+          <tbody id="custHistoryBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- CUST PROFILE -->
+    <div class="page" id="page-custProfile">
+      <div class="section-title">👤 ข้อมูลส่วนตัว</div>
+      <div class="card">
+        <div class="form-row">
+          <div class="form-group">
+            <label>ชื่อ-นามสกุล</label>
+            <input type="text" id="profileName">
+          </div>
+          <div class="form-group">
+            <label>เบอร์โทรศัพท์</label>
+            <input type="tel" id="profilePhone">
+          </div>
+          <div class="form-group">
+            <label>ที่อยู่ (ไม่บังคับ)</label>
+            <input type="text" id="profileAddr" placeholder="ที่อยู่...">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveProfile()">💾 บันทึกข้อมูล</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end main-content -->
+</div><!-- end mainApp -->
+
+<!-- NOTIFICATION MODAL -->
+<div class="notif-overlay" id="notifOverlay">
+  <div class="notif-box">
+    <div class="notif-icon" id="notifIcon">🔔</div>
+    <div class="notif-title" id="notifTitle">การแจ้งเตือน</div>
+    <div class="notif-body" id="notifBody"></div>
+    <button class="notif-close" onclick="closeNotif()">ปิด</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- EDIT MODAL -->
+<div class="notif-overlay" id="editModal">
+  <div class="notif-box" style="max-width:480px;text-align:left;">
+    <div class="notif-title" style="margin-bottom:14px;">✏️ แก้ไขรายการ</div>
+    <input type="hidden" id="editId">
+    <div class="form-row">
+      <div class="form-group">
+        <label>วันที่</label>
+        <input type="date" id="editDate">
+      </div>
+      <div class="form-group">
+        <label>ประเภท</label>
+        <select id="editType">
+          <option value="income">รายรับ</option>
+          <option value="expense">รายจ่าย</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group" style="margin-bottom:10px;">
+      <label>รายการ</label>
+      <input type="text" id="editDesc">
+    </div>
+    <div class="form-group" style="margin-bottom:14px;">
+      <label>จำนวนเงิน</label>
+      <input type="number" id="editAmount" step="0.01" min="0">
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveEdit()">💾 บันทึก</button>
+      <button class="btn btn-secondary" onclick="closeEditModal()">ยกเลิก</button>
+    </div>
+  </div>
+</div>
+
+<!-- SUPABASE CONFIG MODAL -->
+<div class="notif-overlay" id="supabaseModal">
+  <div class="notif-box" style="max-width:560px;text-align:left;">
+    <div class="notif-title" style="margin-bottom:8px;font-size:1.15rem;display:flex;align-items:center;gap:8px;">⚡ ตั้งค่าฐานข้อมูล Supabase Cloud</div>
+    <p style="font-size:0.84rem;color:var(--gray-mid);margin-bottom:14px;">เชื่อมต่อโปรเจกต์ Supabase เพื่อจัดเก็บข้อมูลบนระบบ Cloud แบบ Real-time</p>
+    
+    <div class="form-group" style="margin-bottom:12px;">
+      <label style="font-size:0.82rem;font-weight:600;">Supabase Project URL</label>
+      <input type="text" id="supabaseUrlInput" placeholder="https://vxriedouhtqcmfagithk.supabase.co" style="width:100%;">
+      <small style="font-size:0.75rem;color:var(--gray-mid);">ดูได้จาก Supabase > Project Settings (⚙️) > API > Project URL</small>
+    </div>
+    
+    <div class="form-group" style="margin-bottom:14px;">
+      <label style="font-size:0.82rem;font-weight:600;">Supabase API Key (anon / public)</label>
+      <input type="text" id="supabaseKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." style="width:100%;">
+      <small style="font-size:0.75rem;color:var(--gray-mid);">ดูได้จาก Supabase > Project Settings (⚙️) > API > Project API keys (anon public)</small>
+    </div>
+
+    <div id="supabaseStatusText" style="margin-bottom:14px;font-size:0.85rem;min-height:20px;padding:10px 12px;border-radius:6px;background:var(--gray-light);display:none;line-height:1.5;"></div>
+    
+    <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
+      <button class="btn btn-primary" onclick="saveSupabaseConfig()">💾 บันทึกและเชื่อมต่อ</button>
+      <button class="btn btn-secondary" onclick="testSupabaseConnection()">🔍 ทดสอบเชื่อมต่อ & สิทธิ์ RLS</button>
+      <button class="btn btn-warning" id="syncDataBtn" onclick="syncLocalDataToSupabase()">🔄 ซิงค์ข้อมูลในเครื่องขึ้น Supabase</button>
+      <button class="btn btn-danger btn-sm" onclick="clearSupabaseConfig()">🗑️ ยกเลิกเชื่อมต่อ</button>
+      <button class="btn btn-secondary btn-sm" onclick="closeSupabaseModal()">ปิด</button>
+    </div>
+    <div style="font-size:0.78rem;color:var(--gray-dark);margin-top:14px;background:#e8f4fd;border:1px solid #b6e0fe;padding:10px 14px;border-radius:8px;line-height:1.6;">
+      💡 <b>หากข้อมูลไม่บันทึกเข้า Supabase ตรวจสอบ 2 ข้อนี้:</b><br>
+      1. วาง <b>anon key</b> แล้วกด <b>"💾 บันทึกและเชื่อมต่อ"</b><br>
+      2. หากติดสิทธิ์ RLS: ก๊อปปี้โค้ดจากไฟล์ <code>fix_supabase_rls.sql</code> ไปวางใน <b>SQL Editor</b> ของ Supabase แล้วกด <b>RUN</b>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// SUPABASE & API & DATABASE LAYER
+// ============================================================
+const API_URL = '../api/api.php';
+const DEFAULT_SUPABASE_URL = 'https://vxriedouhtqcmfagithk.supabase.co';
+const DEFAULT_SUPABASE_KEY = 'sb_publishable_C3m6N9EKT4pqpE1gIMiVwQ_rEDSLggz';
+
+function getSupabaseConfig() {
+  return {
+    url: localStorage.getItem('pine_supabase_url') || DEFAULT_SUPABASE_URL,
+    key: localStorage.getItem('pine_supabase_key') || DEFAULT_SUPABASE_KEY
+  };
+}
+
+function initSupabase() {
+  const cfg = getSupabaseConfig();
+  if (cfg.url && cfg.key && window.supabase) {
+    try {
+      supabaseClient = window.supabase.createClient(cfg.url, cfg.key);
+      updateDbStatusUI('supabase');
+      return true;
+    } catch (e) {
+      console.warn('Supabase init failed:', e);
+    }
+  }
+  supabaseClient = null;
+  updateDbStatusUI('local');
+  return false;
+}
+
+function updateDbStatusUI(type) {
+  const isSupa = type === 'supabase';
+  const label = isSupa ? '⚡ ฐานข้อมูล: Supabase Cloud (ออนไลน์)' : '📁 ฐานข้อมูล: Offline (บันทึกในเครื่อง)';
+  const b1 = document.getElementById('landingDbStatusBtn');
+  const b2 = document.getElementById('headerDbStatusBtn');
+  const banner = document.getElementById('offlineNoticeBanner');
+  const landingBanner = document.getElementById('landingOfflineBanner');
+
+  if (b1) {
+    b1.innerHTML = `⚙️ ${label}`;
+    b1.style.background = isSupa ? '#1b4332' : '';
+    b1.style.color = isSupa ? '#ffffff' : '';
+  }
+  if (b2) {
+    b2.innerHTML = isSupa ? '⚡ Supabase (ออนไลน์)' : '⚠️ โหมดออฟไลน์ (คลิกตั้งค่า)';
+    b2.style.background = isSupa ? '#2e7d32' : '#d97706';
+    b2.style.color = '#ffffff';
+  }
+  if (banner) banner.style.display = isSupa ? 'none' : 'flex';
+  if (landingBanner) landingBanner.style.display = isSupa ? 'none' : 'block';
+}
+
+function openSupabaseModal() {
+  const cfg = getSupabaseConfig();
+  document.getElementById('supabaseUrlInput').value = cfg.url || 'https://vxriedouhtqcmfagithk.supabase.co';
+  document.getElementById('supabaseKeyInput').value = cfg.key;
+  const statusEl = document.getElementById('supabaseStatusText');
+  if (statusEl) {
+    statusEl.style.display = cfg.key ? 'block' : 'none';
+    if (cfg.key) {
+      statusEl.innerHTML = '<span style="color:#2e7d32;font-weight:600;">⚡ มีการบันทึก API Key แล้ว (คลิก "ทดสอบเชื่อมต่อ" เพื่อตรวจสอบ)</span>';
+    }
+  }
+  document.getElementById('supabaseModal').classList.add('show');
+}
+
+function closeSupabaseModal() {
+  document.getElementById('supabaseModal').classList.remove('show');
+}
+
+async function testSupabaseConnection() {
+  const url = document.getElementById('supabaseUrlInput').value.trim();
+  const key = document.getElementById('supabaseKeyInput').value.trim();
+  const statusEl = document.getElementById('supabaseStatusText');
+  if (statusEl) statusEl.style.display = 'block';
+
+  if (!url || !key) {
+    if (statusEl) statusEl.innerHTML = '<span style="color:#c53030;font-weight:600;">❌ กรุณากรอกทั้ง Project URL และ anon Key ก่อนกดทดสอบ</span>';
+    showToast('❌ กรุณากรอกทั้ง URL และ anon Key');
+    return;
+  }
+
+  if (statusEl) statusEl.innerHTML = '<span style="color:#2b6cb0;">⏳ กำลังทดสอบเชื่อมต่อและตรวจสอบสิทธิ์ RLS กับ Supabase...</span>';
+
+  try {
+    const testClient = window.supabase.createClient(url, key);
+    // 1. ทดสอบ SELECT
+    const { data: readData, error: readErr } = await testClient.from('pineapple_prices').select('id').limit(1);
+    if (readErr) throw readErr;
+
+    // 2. ทดสอบ INSERT/UPDATE (Upsert Dummy check or test write permission)
+    const testDate = '2000-01-01';
+    const { error: writeErr } = await testClient.from('pineapple_prices').upsert([
+      { date: testDate, price_small: 0, price_medium: 0, price_large: 0 }
+    ], { onConflict: 'date' });
+
+    if (writeErr) {
+      if (writeErr.message && (writeErr.message.includes('row-level security') || writeErr.message.includes('policy') || writeErr.code === '42501')) {
+        throw new Error('⚠️ เชื่อมต่อได้ แต่อ่านได้อย่างเดียว (ติดสิทธิ์ RLS บันทึกข้อมูลไม่ได้) -> กรุณารันไฟล์ fix_supabase_rls.sql ใน Supabase SQL Editor');
+      }
+      throw writeErr;
+    }
+
+    // ลบรายการทดสอบออก
+    await testClient.from('pineapple_prices').delete().eq('date', testDate);
+
+    if (statusEl) statusEl.innerHTML = '<span style="color:#2e7d32;font-weight:700;">✅ เชื่อมต่อ Supabase สำเร็จ 100%! สิทธิ์ SELECT และ INSERT พร้อมใช้งานครบถ้วน</span>';
+    showToast('✅ เชื่อมต่อ Supabase สำเร็จ 100%');
+  } catch (err) {
+    console.error('Supabase test failed:', err);
+    let msg = err.message || 'ไม่สามารถติดต่อฐานข้อมูลได้';
+    if (statusEl) {
+      statusEl.innerHTML = `<span style="color:#c53030;font-weight:600;">❌ ผลการทดสอบ:</span><br><span style="font-size:0.84rem;color:#742a2a;">${msg}</span><br><small style="color:var(--gray-dark);margin-top:6px;display:block;">💡 คำแนะนำ: หากติด RLS ให้นำโค้ดจากไฟล์ <b>fix_supabase_rls.sql</b> ไปวางใน <b>SQL Editor</b> ของ Supabase แล้วกดปุ่ม <b>RUN</b> สีเขียวค่ะ</small>`;
+    }
+    showToast('❌ ตรวจพบปัญหาการเชื่อมต่อ');
+  }
+}
+
+async function saveSupabaseConfig() {
+  const url = document.getElementById('supabaseUrlInput').value.trim();
+  const key = document.getElementById('supabaseKeyInput').value.trim();
+  const statusEl = document.getElementById('supabaseStatusText');
+  if (statusEl) statusEl.style.display = 'block';
+
+  if (!url || !key) {
+    if (statusEl) statusEl.innerHTML = '<span style="color:#c53030;font-weight:600;">❌ กรุณากรอกทั้ง Project URL และ anon Key</span>';
+    showToast('❌ กรุณากรอกทั้ง Project URL และ anon Key');
+    return;
+  }
+
+  if (statusEl) statusEl.innerHTML = '<span style="color:#2b6cb0;">⏳ กำลังตรวจสอบการเชื่อมต่อ...</span>';
+
+  try {
+    const testClient = window.supabase.createClient(url, key);
+    const { error } = await testClient.from('pineapple_prices').select('id').limit(1);
+    if (error) throw error;
+
+    localStorage.setItem('pine_supabase_url', url);
+    localStorage.setItem('pine_supabase_key', key);
+    initSupabase();
+    closeSupabaseModal();
+    showToast('✅ บันทึกและเชื่อมต่อ Supabase สำเร็จ!');
+    await renderLanding();
+    if (currentUser) startApp();
+  } catch (err) {
+    console.error('Supabase save error:', err);
+    let msg = err.message || 'ตรวจสอบ URL หรือ anon key';
+    if (statusEl) statusEl.innerHTML = `<span style="color:#c53030;font-weight:600;">❌ เชื่อมต่อไม่สำเร็จ: ${msg}</span>`;
+    showToast('❌ บันทึกไม่สำเร็จ: ' + msg);
+  }
+}
+
+async function syncLocalDataToSupabase() {
+  if (!supabaseClient) {
+    showToast('❌ กรุณากรอกและบันทึกเชื่อมต่อ Supabase ให้สำเร็จก่อน');
+    return;
+  }
+  const syncBtn = document.getElementById('syncDataBtn');
+  if (syncBtn) { syncBtn.disabled = true; syncBtn.textContent = '⏳ กำลังซิงค์...'; }
+  showToast('⏳ กำลังซิงค์ข้อมูลจากเครื่องขึ้น Supabase...');
+
+  try {
+    let count = 0;
+    // 1. Sync Customers
+    const localCusts = DB.get('customers');
+    for (const c of localCusts) {
+      if (!c.name && !c.phone) continue;
+      const { data: existing } = await supabaseClient.from('customers').select('id').eq('phone', c.phone).maybeSingle();
+      if (!existing) {
+        await supabaseClient.from('customers').insert([{ name: c.name, phone: c.phone, address: c.addr || c.address || '' }]);
+        count++;
+      }
+    }
+
+    // 2. Sync Prices
+    const localPrices = DB.get('prices');
+    for (const p of localPrices) {
+      if (!p.date) continue;
+      await supabaseClient.from('pineapple_prices').upsert([{
+        date: p.date,
+        price_small: parseFloat(p.small || p.price_small || 0),
+        price_medium: parseFloat(p.medium || p.price_medium || 0),
+        price_large: parseFloat(p.large || p.price_large || 0)
+      }], { onConflict: 'date' });
+      count++;
+    }
+
+    // 3. Sync Sales
+    const localSales = DB.get('sales');
+    for (const s of localSales) {
+      let custId = null;
+      if (s.custId) {
+        const localC = localCusts.find(x => x.id == s.custId);
+        if (localC) {
+          const { data: dbC } = await supabaseClient.from('customers').select('id').eq('phone', localC.phone).maybeSingle();
+          if (dbC) custId = dbC.id;
+        }
+      }
+      await supabaseClient.from('sales').insert([{
+        date: s.date,
+        customer_id: custId,
+        small_qty: parseInt(s.smallQty || s.small_qty || 0),
+        small_weight: parseFloat(s.smallWt || s.small_weight || 0),
+        small_total: parseFloat(s.smallTotal || s.small_total || 0),
+        medium_qty: parseInt(s.mediumQty || s.medium_qty || 0),
+        medium_weight: parseFloat(s.mediumWt || s.medium_weight || 0),
+        medium_total: parseFloat(s.mediumTotal || s.medium_total || 0),
+        large_qty: parseInt(s.largeQty || s.large_qty || 0),
+        large_weight: parseFloat(s.largeWt || s.large_weight || 0),
+        large_total: parseFloat(s.largeTotal || s.large_total || 0),
+        grand_total: parseFloat(s.grand || s.grand_total || 0)
+      }]);
+      count++;
+    }
+
+    // 4. Sync Transactions
+    const localTxs = DB.get('transactions');
+    for (const t of localTxs) {
+      let custId = null;
+      if (t.custId) {
+        const localC = localCusts.find(x => x.id == t.custId);
+        if (localC) {
+          const { data: dbC } = await supabaseClient.from('customers').select('id').eq('phone', localC.phone).maybeSingle();
+          if (dbC) custId = dbC.id;
+        }
+      }
+      await supabaseClient.from('transactions').insert([{
+        date: t.date,
+        type: t.type,
+        category: t.category,
+        description: t.desc || t.description,
+        amount: parseFloat(t.amount || 0),
+        customer_id: custId
+      }]);
+      count++;
+    }
+
+    showToast(`✅ ซิงค์ข้อมูลขึ้น Supabase สำเร็จ (${count} รายการ)`);
+    if (currentUser) startApp();
+  } catch (err) {
+    console.error('Sync error:', err);
+    let msg = err.message || 'เกิดข้อผิดพลาดในการซิงค์';
+    if (msg.includes('row-level security') || msg.includes('policy') || err.code === '42501') {
+      msg = 'ติดสิทธิ์ RLS ใน Supabase -> กรุณารัน fix_supabase_rls.sql ใน SQL Editor';
+    }
+    showToast('❌ ' + msg);
+  } finally {
+    if (syncBtn) { syncBtn.disabled = false; syncBtn.textContent = '🔄 ซิงค์ข้อมูลในเครื่องขึ้น Supabase'; }
+  }
+}
+
+function clearSupabaseConfig() {
+  localStorage.removeItem('pine_supabase_url');
+  localStorage.removeItem('pine_supabase_key');
+  supabaseClient = null;
+  updateDbStatusUI('local');
+  closeSupabaseModal();
+  showToast('🗑️ ยกเลิกการเชื่อมต่อ Supabase แล้ว');
+  renderLanding();
+}
+
+function parseSupabaseError(e) {
+  if (!e) return 'เกิดข้อผิดพลาด';
+  const msg = e.message || String(e);
+  if (msg.includes('row-level security') || msg.includes('policy') || e.code === '42501') {
+    return 'ติดสิทธิ์ RLS ใน Supabase (กรุณารันไฟล์ fix_supabase_rls.sql ใน Supabase SQL Editor)';
+  }
+  return msg;
+}
+
+// LocalStorage DB Fallback
+const DB = {
+  get(key) { try { return JSON.parse(localStorage.getItem('pine_'+key)) || []; } catch { return []; } },
+  set(key, val) { localStorage.setItem('pine_'+key, JSON.stringify(val)); },
+  getObj(key) { try { return JSON.parse(localStorage.getItem('pine_'+key)) || {}; } catch { return {}; } },
+  setObj(key, val) { localStorage.setItem('pine_'+key, JSON.stringify(val)); }
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let currentUser = null; // { type:'owner'|'customer', id, name, email?, phone? }
+let reportPeriod = 'day';
+let cachedPrice = null;
+let cachedCustomers = [];
+
+function todayStr() { return new Date().toISOString().split('T')[0]; }
+function fmtDate(d) { if(!d) return '-'; const p=d.split('-'); return `${p[2]}/${p[1]}/${p[0]}`; }
+function fmtMoney(n) { return parseFloat(n||0).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function uid() { return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+
+// ============================================================
+// AUTH
+// ============================================================
+function switchRole(role) {
+  document.querySelectorAll('.auth-tab').forEach((t,i)=>t.classList.toggle('active', (i===0&&role==='owner')||(i===1&&role==='customer')));
+  document.getElementById('ownerAuth').style.display = role==='owner' ? '' : 'none';
+  document.getElementById('customerAuth').style.display = role==='customer' ? '' : 'none';
+}
+
+// ============================================================
+// LANDING (PUBLIC PRICE SCREEN)
+// ============================================================
+async function renderLanding() {
+  const p = await getTodayPrice();
+  document.getElementById('landingDate').textContent = p ? '📅 ราคาประจำวันที่ '+fmtDate(p.date) : '📅 '+fmtDate(todayStr());
+  const el = document.getElementById('landingPriceDisplay');
+  el.innerHTML = p ? `
+    <div class="calc-size" style="text-align:center;padding:16px;">
+      <div class="calc-size-name" style="color:#2e7d32;">🍍 ลูกเล็ก</div>
+      <div style="font-size:1.5rem;font-weight:800;color:var(--green-dark);">฿${fmtMoney(p.small)}</div>
+      <div style="font-size:0.75rem;color:var(--gray-mid);">บาท/กก.</div>
+    </div>
+    <div class="calc-size" style="text-align:center;padding:16px;">
+      <div class="calc-size-name" style="color:#1565c0;">🍍 ลูกกลาง</div>
+      <div style="font-size:1.5rem;font-weight:800;color:var(--green-dark);">฿${fmtMoney(p.medium)}</div>
+      <div style="font-size:0.75rem;color:var(--gray-mid);">บาท/กก.</div>
+    </div>
+    <div class="calc-size" style="text-align:center;padding:16px;">
+      <div class="calc-size-name" style="color:#e65100;">🍍 ลูกใหญ่</div>
+      <div style="font-size:1.5rem;font-weight:800;color:var(--green-dark);">฿${fmtMoney(p.large)}</div>
+      <div style="font-size:0.75rem;color:var(--gray-mid);">บาท/กก.</div>
+    </div>
+  ` : '<div class="landing-empty">ยังไม่มีราคาประกาศวันนี้</div>';
+}
+
+function showAuthScreen(role) {
+  document.getElementById('landingScreen').style.display='none';
+  document.getElementById('authScreen').style.display='flex';
+  switchRole(role);
+}
+
+function backToLanding() {
+  document.getElementById('authScreen').style.display='none';
+  document.getElementById('landingScreen').style.display='flex';
+}
+
+async function ownerLogin() {
+  const email = document.getElementById('ownerEmail').value.trim().toLowerCase();
+  if(!email || !email.includes('@')) { showToast('❌ กรุณากรอกอีเมลที่ถูกต้อง'); return; }
+  
+  if (supabaseClient) {
+    try {
+      let { data: owner, error: findErr } = await supabaseClient.from('owners').select('*').eq('email', email).maybeSingle();
+      if (findErr) throw findErr;
+      if (!owner) {
+        const name = email.split('@')[0];
+        const { data: newO, error } = await supabaseClient.from('owners').insert([{ email, name }]).select().single();
+        if (error) throw error;
+        owner = newO;
+        showToast('✅ สมัครบัญชีเจ้าของแผงสำเร็จ (Supabase)');
+      } else {
+        showToast('✅ เข้าสู่ระบบสำเร็จ (Supabase)');
+      }
+      currentUser = { type: 'owner', id: owner.id, name: owner.name, email: owner.email };
+      startApp();
+      return;
+    } catch (e) {
+      console.error('Supabase auth error:', e);
+      showToast('❌ Supabase: ' + parseSupabaseError(e));
+      return;
+    }
+  }
+
+  // Fallback
+  let owners = DB.get('owners');
+  let owner = owners.find(o => o.email === email);
+  if(!owner) {
+    owner = { id: uid(), email, createdAt: todayStr() };
+    owners.push(owner);
+    DB.set('owners', owners);
+  }
+  currentUser = { type:'owner', id: owner.id, name: email.split('@')[0], email };
+  showToast('✅ เข้าสู่ระบบสำเร็จ (Offline)');
+  startApp();
+}
+
+async function customerLogin() {
+  const name = document.getElementById('custName').value.trim();
+  const phone = document.getElementById('custPhone').value.trim();
+  if(!name || !phone) { showToast('❌ กรุณากรอกชื่อ-นามสกุลและเบอร์โทร'); return; }
+
+  if (supabaseClient) {
+    try {
+      let { data: cust, error: findErr } = await supabaseClient.from('customers').select('*').eq('phone', phone).maybeSingle();
+      if (findErr) throw findErr;
+      if (!cust) {
+        const { data: newC, error } = await supabaseClient.from('customers').insert([{ name, phone, address: '' }]).select().single();
+        if (error) throw error;
+        cust = newC;
+        showToast('✅ ลงทะเบียนลูกค้าสำเร็จ (Supabase)');
+      } else {
+        if (cust.name !== name) {
+          const { error: updErr } = await supabaseClient.from('customers').update({ name }).eq('id', cust.id);
+          if (updErr) console.warn('Supabase update customer name error:', updErr);
+          cust.name = name;
+        }
+        showToast('✅ เข้าสู่ระบบสำเร็จ (Supabase)');
+      }
+      currentUser = { type: 'customer', id: cust.id, name: cust.name, phone: cust.phone, addr: cust.address || '' };
+      startApp();
+      return;
+    } catch (e) {
+      console.error('Supabase customer login error:', e);
+      showToast('❌ Supabase: ' + parseSupabaseError(e));
+      return;
+    }
+  }
+
+  // Fallback
+  let custs = DB.get('customers');
+  let cust = custs.find(c => c.name===name && c.phone===phone);
+  if(!cust) {
+    cust = { id: uid(), name, phone, addr:'', createdAt: todayStr() };
+    custs.push(cust);
+    DB.set('customers', custs);
+  }
+  currentUser = { type:'customer', id: cust.id, name: cust.name, phone: cust.phone, addr: cust.addr };
+  showToast('✅ เข้าสู่ระบบสำเร็จ (Offline)');
+  startApp();
+}
+
+function logout() {
+  currentUser = null;
+  document.getElementById('authScreen').style.display='none';
+  document.getElementById('mainApp').style.display='none';
+  document.getElementById('ownerEmail').value='';
+  document.getElementById('custName').value='';
+  document.getElementById('custPhone').value='';
+  renderLanding();
+  document.getElementById('landingScreen').style.display='flex';
+}
+
+async function startApp() {
+  document.getElementById('landingScreen').style.display='none';
+  document.getElementById('authScreen').style.display='none';
+  document.getElementById('mainApp').style.display='block';
+  document.getElementById('headerUserName').textContent = '👤 '+currentUser.name;
+  if(currentUser.type==='owner') {
+    document.getElementById('ownerNav').style.display='flex';
+    document.getElementById('customerNav').style.display='none';
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.getElementById('page-dashboard').classList.add('active');
+    await populateTxCustomerSelect();
+    await populateSaleCustomerSelect();
+    renderDashboard();
+    renderPriceHistory();
+    renderTxTable();
+    renderSaleHistory();
+    generateReport();
+    renderCustomers();
+  } else {
+    document.getElementById('ownerNav').style.display='none';
+    document.getElementById('customerNav').style.display='flex';
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.getElementById('page-custHome').classList.add('active');
+    document.getElementById('custWelcomeName').textContent = currentUser.name;
+    renderCustHome();
+    renderCustCalc();
+    renderCustHistory();
+    loadProfile();
+    checkCustNotifications();
+  }
+  updatePriceBar();
+}
+
+// ============================================================
+// NAV
+// ============================================================
+function showPage(pageId, navId, btn) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+pageId).classList.add('active');
+  document.querySelectorAll('#'+navId+' .nav-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(pageId==='dashboard') renderDashboard();
+  if(pageId==='priceSet') renderPriceHistory();
+  if(pageId==='transaction') { renderTxTable(); populateTxCustomerSelect(); }
+  if(pageId==='saleRecord') { renderSaleHistory(); populateSaleCustomerSelect(); updateSalePrices(); }
+  if(pageId==='report') generateReport();
+  if(pageId==='customers') renderCustomers();
+  if(pageId==='custHome') { renderCustHome(); checkCustNotifications(); }
+  if(pageId==='custCalc') renderCustCalc();
+  if(pageId==='custHistory') renderCustHistory();
+  if(pageId==='custProfile') loadProfile();
+}
+
+// ============================================================
+// PRICE
+// ============================================================
+async function getTodayPrice() {
+  if (supabaseClient) {
+    try {
+      const today = todayStr();
+      let { data: p } = await supabaseClient.from('pineapple_prices').select('*').eq('date', today).maybeSingle();
+      if (!p) {
+        const { data: latest } = await supabaseClient.from('pineapple_prices').select('*').order('date', { ascending: false }).limit(1).maybeSingle();
+        p = latest;
+      }
+      if (p) {
+        cachedPrice = {
+          id: p.id,
+          date: p.date,
+          small: parseFloat(p.price_small || 0),
+          medium: parseFloat(p.price_medium || 0),
+          large: parseFloat(p.price_large || 0)
+        };
+        return cachedPrice;
+      }
+    } catch (e) {
+      console.warn('Supabase getTodayPrice error:', e);
+    }
+  }
+
+  const prices = DB.get('prices');
+  const today = todayStr();
+  const found = prices.find(p=>p.date===today) || prices[prices.length-1] || null;
+  cachedPrice = found ? {
+    id: found.id,
+    date: found.date,
+    small: parseFloat(found.small || found.price_small || 0),
+    medium: parseFloat(found.medium || found.price_medium || 0),
+    large: parseFloat(found.large || found.price_large || 0)
+  } : null;
+  return cachedPrice;
+}
+
+async function savePrice() {
+  const date = document.getElementById('priceDate').value || todayStr();
+  const small = parseFloat(document.getElementById('priceSmall').value)||0;
+  const medium = parseFloat(document.getElementById('priceMedium').value)||0;
+  const large = parseFloat(document.getElementById('priceLarge').value)||0;
+  if(!small&&!medium&&!large) { showToast('❌ กรุณากรอกราคาอย่างน้อย 1 ขนาด'); return; }
+
+  if (supabaseClient) {
+    try {
+      const { error } = await supabaseClient.from('pineapple_prices').upsert([
+        { date, price_small: small, price_medium: medium, price_large: large }
+      ], { onConflict: 'date' });
+      if (error) throw error;
+      showToast('✅ บันทึกราคาลง Supabase สำเร็จ');
+      await getTodayPrice();
+      renderPriceHistory();
+      updatePriceBar();
+      updateSalePrices();
+      return;
+    } catch (e) {
+      console.error('Supabase savePrice error:', e);
+      showToast('❌ Supabase บันทึกไม่สำเร็จ: ' + parseSupabaseError(e));
+      return;
+    }
+  }
+
+  let prices = DB.get('prices');
+  const idx = prices.findIndex(p=>p.date===date);
+  const rec = { id:uid(), date, small, medium, large };
+  if(idx>=0) prices[idx]=rec; else prices.push(rec);
+  prices.sort((a,b)=>b.date.localeCompare(a.date));
+  DB.set('prices', prices);
+  showToast('✅ บันทึกราคาสำเร็จ (Offline)');
+  await getTodayPrice();
+  renderPriceHistory();
+  updatePriceBar();
+  updateSalePrices();
+}
+
+async function renderPriceHistory() {
+  const tbody = document.getElementById('priceHistoryBody');
+  let prices = [];
+
+  if (supabaseClient) {
+    try {
+      const { data } = await supabaseClient.from('pineapple_prices').select('*').order('date', { ascending: false });
+      if (data) {
+        prices = data.map(p => ({
+          id: p.id,
+          date: p.date,
+          small: parseFloat(p.price_small || 0),
+          medium: parseFloat(p.price_medium || 0),
+          large: parseFloat(p.price_large || 0)
+        }));
+      }
+    } catch (e) {
+      console.warn('Supabase getPrices error:', e);
+    }
+  }
+
+  if (!prices.length) {
+    prices = DB.get('prices').map(p => ({
+      id: p.id,
+      date: p.date,
+      small: parseFloat(p.small || p.price_small || 0),
+      medium: parseFloat(p.medium || p.price_medium || 0),
+      large: parseFloat(p.large || p.price_large || 0)
+    }));
+  }
+
+  if(!prices.length) { tbody.innerHTML='<tr><td colspan="5" class="empty-state">ยังไม่มีข้อมูลราคา</td></tr>'; return; }
+  tbody.innerHTML = prices.map(p=>`
+    <tr>
+      <td>${fmtDate(p.date)}</td>
+      <td class="text-income">${fmtMoney(p.small)} บ./กก.</td>
+      <td class="text-income">${fmtMoney(p.medium)} บ./กก.</td>
+      <td class="text-income">${fmtMoney(p.large)} บ./กก.</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deletePrice('${p.id}')">🗑️</button></td>
+    </tr>`).join('');
+}
+
+async function deletePrice(id) {
+  if(!confirm('ลบข้อมูลราคานี้?')) return;
+
+  if (supabaseClient) {
+    try {
+      const { error } = await supabaseClient.from('pineapple_prices').delete().eq('id', id);
+      if (error) throw error;
+      showToast('🗑️ ลบราคาจาก Supabase แล้ว');
+      await getTodayPrice();
+      renderPriceHistory();
+      updatePriceBar();
+      return;
+    } catch (e) {
+      console.error('Supabase deletePrice error:', e);
+      showToast('❌ Supabase ลบไม่สำเร็จ: ' + parseSupabaseError(e));
+      return;
+    }
+  }
+
+  let prices = DB.get('prices').filter(p=>p.id!=id);
+  DB.set('prices', prices);
+  showToast('🗑️ ลบราคาแล้ว (Offline)');
+  await getTodayPrice();
+  renderPriceHistory();
+  updatePriceBar();
+}
+
+async function updatePriceBar() {
+  const p = await getTodayPrice();
+  document.getElementById('pbSmall').textContent = p ? fmtMoney(p.small)+' บ./กก.' : 'ยังไม่ประกาศ';
+  document.getElementById('pbMedium').textContent = p ? fmtMoney(p.medium)+' บ./กก.' : 'ยังไม่ประกาศ';
+  document.getElementById('pbLarge').textContent = p ? fmtMoney(p.large)+' บ./กก.' : 'ยังไม่ประกาศ';
+  document.getElementById('pbDate').textContent = p ? fmtDate(p.date) : '-';
+}
+
+// ============================================================
+// TRANSACTION
+// ============================================================
+async function saveTransaction() {
+  const date = document.getElementById('txDate').value || todayStr();
+  const type = document.getElementById('txType').value;
+  const category = document.getElementById('txCategory').value;
+  const desc = document.getElementById('txDesc').value.trim();
+  const amount = parseFloat(document.getElementById('txAmount').value)||0;
+  const custId = document.getElementById('txCustomer').value;
+  if(!desc) { showToast('❌ กรุณากรอกคำอธิบายรายการ'); return; }
+  if(!amount) { showToast('❌ กรุณากรอกจำนวนเงิน'); return; }
+
+  if (supabaseClient) {
+    try {
+      const { error: txErr } = await supabaseClient.from('transactions').insert([{
+        date, type, category, description: desc, amount, customer_id: custId ? parseInt(custId) : null
+      }]);
+      if (txErr) throw txErr;
+
+      if (custId) {
+        await supabaseClient.from('notifications').insert([{
+          customer_id: parseInt(custId), type: 'transaction', title: 'รายการบัญชีใหม่', description: desc, amount, is_read: false
+        }]);
+      }
+      showToast('✅ บันทึกรายการลง Supabase สำเร็จ');
+      renderTxTable();
+      renderDashboard();
+      clearTxForm();
+      return;
+    } catch (e) {
+      console.error('Supabase saveTransaction error:', e);
+      showToast('❌ Supabase บันทึกไม่สำเร็จ: ' + parseSupabaseError(e));
+      return;
+    }
+  }
+
+  let txs = DB.get('transactions');
+  txs.push({ id:uid(), date, type, category, desc, amount, custId, createdAt:new Date().toISOString() });
+  DB.set('transactions', txs);
+  if(custId) notifyCustomer(custId, desc, amount, 0, 'transaction');
+  showToast('✅ บันทึกรายการสำเร็จ (Offline)');
+  renderTxTable();
+  renderDashboard();
+  clearTxForm();
+}
+
+function clearTxForm() {
+  document.getElementById('txDate').value = todayStr();
+  document.getElementById('txDesc').value = '';
+  document.getElementById('txAmount').value = '';
+  document.getElementById('txCustomer').value = '';
+  document.getElementById('txType').value = 'income';
+  document.getElementById('txCategory').value = 'ขายสับปะรด';
+}
+
+async function renderTxTable() {
+  const filterDate = document.getElementById('txFilterDate').value;
+  const tbody = document.getElementById('txTableBody');
+  let txs = [];
+
+  if (supabaseClient) {
+    try {
+      let q = supabaseClient.from('transactions').select('*, customers(name)').order('date', { ascending: false }).order('id', { ascending: false });
+      if (filterDate) q = q.eq('date', filterDate);
+      const { data } = await q;
+      if (data) {
+        txs = data.map(t => ({
+          id: t.id,
+          date: t.date,
+          desc: t.description,
+          type: t.type,
+          category: t.category,
+          customer_name: t.customers ? t.customers.name : '-',
+          amount: parseFloat(t.amount || 0)
+        }));
+      }
+    } catch (e) {
+      console.warn('Supabase getTransactions error:', e);
+    }
+  }
+
+  if (!txs.length && !supabaseClient) {
+    let localTxs = DB.get('transactions');
+    if(filterDate) localTxs = localTxs.filter(t=>t.date===filterDate);
+    localTxs.sort((a,b)=>b.date.localeCompare(a.date));
+    const custs = DB.get('customers');
+    txs = localTxs.map(t => {
+      const c = custs.find(x => x.id == t.custId);
+      return { ...t, customer_name: c ? c.name : '-' };
+    });
+  }
+
+  if(!txs.length) { tbody.innerHTML='<tr><td colspan="7" class="empty-state">ไม่มีรายการ</td></tr>'; return; }
+  tbody.innerHTML = txs.map(t=>`<tr>
+    <td>${fmtDate(t.date)}</td>
+    <td>${t.desc}</td>
+    <td><span class="badge ${t.type==='income'?'badge-income':'badge-expense'}">${t.type==='income'?'รายรับ':'รายจ่าย'}</span></td>
+    <td>${t.category}</td>
+    <td>${t.customer_name || '-'}</td>
+    <td class="${t.type==='income'?'text-income':'text-expense'}">฿ ${fmtMoney(t.amount)}</td>
+    <td style="white-space:nowrap;">
+      <button class="btn btn-warning btn-sm" onclick="openEditModal('${t.id}')">✏️</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteTx('${t.id}')">🗑️</button>
+    </td>
+  </tr>`).join('');
+}
+
+async function deleteTx(id) {
+  if(!confirm('ลบรายการนี้?')) return;
+
+  if (supabaseClient) {
+    try {
+      const { error } = await supabaseClient.from('transactions').delete().eq('id', id);
+      if (error) throw error;
+      showToast('🗑️ ลบจาก Supabase แล้ว');
+      renderTxTable();
+      renderDashboard();
+      return;
+    } catch (e) {
+      console.error('Supabase deleteTx error:', e);
+      showToast('❌ Supabase ลบไม่สำเร็จ: ' + parseSupabaseError(e));
+      return;
+    }
+  }
+
+  DB.set('transactions', DB.get('transactions').filter(t=>t.id!=id));
+  showToast('🗑️ ลบแล้ว (Offline)');
+  renderTxTable();
+  renderDashboard();
+}
+
+async function openEditModal(id) {
+  let tx = null;
+  if (supabaseClient) {
+    try {
+      const { data } = await supabaseClient.from('transactions').select('*').eq('id', id).maybeSingle();
+      if (data) tx = { id: data.id, date: data.date, type: data.type, desc: data.description, amount: data.amount };
+    } catch (e) {
+      console.warn('Supabase get tx error:', e);
+    }
+  }
+  if (!tx) tx = DB.get('transactions').find(t => t.id == id);
+  if (!tx) return;
+
+  document.getElementById('editId').value = id;
+  document.getElementById('editDate').value = tx.date;
+  document.getElementById('editType').value = tx.type;
+  document.getElementById('editDesc').value = tx.desc;
+  document.getElementById('editAmount').value = tx.amount;
+  document.getElementById('editModal').classList.add('show');
+}
+
+async function saveEdit() {
+  const id = document.getElementById('editId').value;
+  const date = document.getElementById('editDate').value;
+  const type = document.getElementById('editType').value;
+  const desc = document.getElementById('editDesc').value;
+  const amount = parseFloat(document.getElementById('editAmount').value)||0;
+
+  if (supabaseClient) {
+    try {
+      const { error } = await supabaseClient.from('transactions').update({ date, type, description: desc, amount }).eq('id', id);
+      if (error) throw error;
+      showToast('✅ แก้ไขใน Supabase สำเร็จ');
+      closeEditModal();
+      renderTxTable();
+      renderDashboard();
+      return;
+    } catch (e) {
+      console.error('Supabase saveEdit error:', e);
+      showToast('❌ Supabase แก้ไขไม่สำเร็จ: ' + parseSupabaseError(e));
+      return;
+    }
+  }
+
+  let txs = DB.get('transactions');
+  const idx = txs.findIndex(t=>t.id==id);
+  if(idx>=0) {
+    txs[idx].date = date;
+    txs[idx].type = type;
+    txs[idx].desc = desc;
+    txs[idx].amount = amount;
+    DB.set('transactions', txs);
+  }
+  showToast('✅ แก้ไขสำเร็จ (Offline)');
+  closeEditModal();
+  renderTxTable();
+  renderDashboard();
+}
+
+function closeEditModal() { document.getElementById('editModal').classList.remove('show'); }
+
+async function populateTxCustomerSelect() {
+  const sel = document.getElementById('txCustomer');
+  let custs = [];
+
+  if (supabaseClient) {
+    try {
+      const { data } = await supabaseClient.from('customers').select('*').order('name', { ascending: true });
+      if (data) custs = data;
+    } catch (e) {
+      console.warn('Supabase getCustomers error:', e);
+    }
+  }
+
+  if (!custs.length) custs = DB.get('customers');
+  cachedCustomers = custs;
+  sel.innerHTML = '<option value="">-- ไม่ระบุ --</option>' + custs.map(c=>`<option value="${c.id}">${c.name} (${c.phone})</option>`).join('');
+}
+
+// ============================================================
+// SALE RECORD
+// ============================================================
+async function populateSaleCustomerSelect() {
+  const sel = document.getElementById('saleCustomer');
+  let custs = [];
+
+  if (supabaseClient) {
+    try {
+      const { data } = await supabaseClient.from('customers').select('*').order('name', { ascending: true });
+      if (data) custs = data;
+    } catch (e) {
+      console.warn('Supabase getCustomers error:', e);
+    }
+  }
+
+  if (!custs.length) custs = DB.get('customers');
+  cachedCustomers = custs;
+  sel.innerHTML = '<option value="">-- ไม่ระบุ --</option>' + custs.map(c=>`<option value="${c.id}">${c.name} (${c.phone})</option>`).join('');
+}
+
+async function updateSalePrices() {
+  const p = await getTodayPrice();
+  document.getElementById('saleSmallPrice').textContent = p ? fmtMoney(p.small)+' บ./กก.' : '-';
+  document.getElementById('saleMediumPrice').textContent = p ? fmtMoney(p.medium)+' บ./กก.' : '-';
+  document.getElementById('saleLargePrice').textContent = p ? fmtMoney(p.large)+' บ./กก.' : '-';
+  calcSaleTotal();
+}
+
+function calcSaleTotal() {
+  const p = cachedPrice;
+  const ps = p?p.small:0, pm = p?p.medium:0, pl = p?p.large:0;
+  const sw = parseFloat(document.getElementById('saleSmallWt').value)||0;
+  const mw = parseFloat(document.getElementById('saleMediumWt').value)||0;
+  const lw = parseFloat(document.getElementById('saleLargeWt').value)||0;
+  const sq = parseInt(document.getElementById('saleSmallQty').value)||0;
+  const mq = parseInt(document.getElementById('saleMediumQty').value)||0;
+  const lq = parseInt(document.getElementById('saleLargeQty').value)||0;
+  const st = sw*ps, mt = mw*pm, lt = lw*pl;
+  document.getElementById('saleSmallTotal').textContent = '฿ '+fmtMoney(st);
+  document.getElementById('saleMediumTotal').textContent = '฿ '+fmtMoney(mt);
+  document.getElementById('saleLargeTotal').textContent = '฿ '+fmtMoney(lt);
+  const grand = st+mt+lt;
+  document.getElementById('saleGrandTotal').textContent = '฿ '+fmtMoney(grand);
+  document.getElementById('saleTotalQty').textContent = (sq+mq+lq)+' ลูก';
+}
+
+async function saveSaleRecord() {
+  const date = document.getElementById('saleDate').value || todayStr();
+  const custId = document.getElementById('saleCustomer').value;
+  const p = cachedPrice || await getTodayPrice();
+  const sw = parseFloat(document.getElementById('saleSmallWt').value)||0;
+  const mw = parseFloat(document.getElementById('saleMediumWt').value)||0;
+  const lw = parseFloat(document.getElementById('saleLargeWt').value)||0;
+  const sq = parseInt(document.getElementById('saleSmallQty').value)||0;
+  const mq = parseInt(document.getElementById('saleMediumQty').value)||0;
+  const lq = parseInt(document.getElementById('saleLargeQty').value)||0;
+  const ps = p?p.small:0, pm = p?p.medium:0, pl = p?p.large:0;
+  const st = sw*ps, mt = mw*pm, lt = lw*pl;
+  const grand = st+mt+lt;
+  const totalQty = sq+mq+lq;
+  if(!totalQty && !sw && !mw && !lw) { showToast('❌ กรุณากรอกข้อมูลการขาย'); return; }
+
+  if (supabaseClient) {
+    try {
+      const { data: saleData, error } = await supabaseClient.from('sales').insert([{
+        date,
+        customer_id: custId ? parseInt(custId) : null,
+        small_qty: sq, small_weight: sw, small_total: st,
+        medium_qty: mq, medium_weight: mw, medium_total: mt,
+        large_qty: lq, large_weight: lw, large_total: lt,
+        grand_total: grand
+      }]).select().single();
+
+      if (error) throw error;
+
+      let desc = `ขายสับปะรด ${totalQty} ลูก`;
+      if (custId) {
+        const c = cachedCustomers.find(x => x.id == custId);
+        if (c) desc += ` (${c.name})`;
+      }
+
+      await supabaseClient.from('transactions').insert([{
+        date, type: 'income', category: 'ขายสับปะรด', description: desc, amount: grand,
+        customer_id: custId ? parseInt(custId) : null,
+        sale_id: saleData.id
+      }]);
+
+      if (custId) {
+        await supabaseClient.from('notifications').insert([{
+          customer_id: parseInt(custId), type: 'sale', title: 'บันทึกการขายสับปะรด',
+          description: desc, quantity: totalQty, amount: grand, is_read: false
+        }]);
+      }
+
+      showToast('✅ บันทึกการขายลง Supabase สำเร็จ');
+      renderSaleHistory(); renderTxTable(); renderDashboard();
+      clearSaleForm();
+      return;
+    } catch (e) {
+      console.error('Supabase saveSaleRecord error:', e);
+      showToast('❌ Supabase บันทึกไม่สำเร็จ: ' + parseSupabaseError(e));
+      return;
+    }
+  }
+
+  let sales = DB.get('sales');
+  const rec = { id:uid(), date, custId, smallQty:sq, smallWt:sw, smallTotal:st, mediumQty:mq, mediumWt:mw, mediumTotal:mt, largeQty:lq, largeWt:lw, largeTotal:lt, grand, createdAt:new Date().toISOString() };
+  sales.push(rec);
+  DB.set('sales', sales);
+  let txs = DB.get('transactions');
+  txs.push({ id:uid(), date, type:'income', category:'ขายสับปะรด', desc:`ขายสับปะรด ${totalQty} ลูก`, amount:grand, custId, createdAt:new Date().toISOString() });
+  DB.set('transactions', txs);
+  if(custId) notifyCustomer(custId, `ขายสับปะรด`, grand, totalQty, 'sale');
+  showToast('✅ บันทึกการขายสำเร็จ (Offline)');
+  renderSaleHistory(); renderTxTable(); renderDashboard();
+  clearSaleForm();
+}
+
+function clearSaleForm() {
+  document.getElementById('saleDate').value = todayStr();
+  ['saleSmallQty','saleSmallWt','saleMediumQty','saleMediumWt','saleLargeQty','saleLargeWt'].forEach(id=>document.getElementById(id).value='');
+  calcSaleTotal();
+}
+
+async function renderSaleHistory() {
+  const tbody = document.getElementById('saleHistoryBody');
+  let sales = [];
+
+  if (supabaseClient) {
+    try {
+      const { data } = await supabaseClient.from('sales').select('*, customers(name)').order('date', { ascending: false }).order('id', { ascending: false });
+      if (data) {
+        sales = data.map(s => ({
+          id: s.id,
+          date: s.date,
+          custName: s.customers ? s.customers.name : '-',
+          smallQty: parseInt(s.small_qty || 0),
+          smallWt: parseFloat(s.small_weight || 0),
+          mediumQty: parseInt(s.medium_qty || 0),
+          mediumWt: parseFloat(s.medium_weight || 0),
+          largeQty: parseInt(s.large_qty || 0),
+          largeWt: parseFloat(s.large_weight || 0),
+          grand: parseFloat(s.grand_total || 0)
+        }));
+      }
+    } catch (e) {
+      console.warn('Supabase getSales error:', e);
+    }
+  }
+
+  if (!sales.length && !supabaseClient) {
+    const localSales = DB.get('sales').slice().sort((a,b)=>b.date.localeCompare(a.date));
+    const custs = DB.get('customers');
+    sales = localSales.map(s => {
+      const c = custs.find(x => x.id == s.custId);
+      return { ...s, custName: c ? c.name : '-' };
+    });
+  }
+
+  if(!sales.length) { tbody.innerHTML='<tr><td colspan="8" class="empty-state">ยังไม่มีข้อมูลการขาย</td></tr>'; return; }
+  tbody.innerHTML = sales.map(s=>`<tr>
+    <td>${fmtDate(s.date)}</td>
+    <td>${s.custName}</td>
+    <td>${s.smallQty} ลูก (${s.smallWt} กก.)</td>
+    <td>${s.mediumQty} ลูก (${s.mediumWt} กก.)</td>
+    <td>${s.largeQty} ลูก (${s.largeWt} กก.)</td>
+    <td>${(s.smallQty+s.mediumQty+s.largeQty)} ลูก</td>
+    <td class="text-income">฿ ${fmtMoney(s.grand)}</td>
+    <td><button class="btn btn-danger btn-sm" onclick="deleteSale('${s.id}')">🗑️</button></td>
+  </tr>`).join('');
+}
+
+async function deleteSale(id) {
+  if(!confirm('ลบรายการขายนี้?')) return;
+
+  if (supabaseClient) {
+    try {
+      const { error: err1 } = await supabaseClient.from('transactions').delete().eq('sale_id', id);
+      if (err1) throw err1;
+      const { error: err2 } = await supabaseClient.from('sales').delete().eq('id', id);
+      if (err2) throw err2;
+      showToast('🗑️ ลบรายการขายจาก Supabase แล้ว');
+      renderSaleHistory();
+      renderTxTable();
+      renderDashboard();
+      return;
+    } catch (e) {
+      console.error('Supabase deleteSale error:', e);
+      showToast('❌ Supabase ลบไม่สำเร็จ: ' + (e.message || 'Error'));
+      return;
+    }
+  }
+
+  DB.set('sales', DB.get('sales').filter(s=>s.id!=id));
+  showToast('🗑️ ลบแล้ว (Offline)');
+  renderSaleHistory();
+  renderTxTable();
+  renderDashboard();
+}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+async function renderDashboard() {
+  const statsEl = document.getElementById('dashStats');
+  const tbody = document.getElementById('dashRecentBody');
+
+  if (supabaseClient) {
+    try {
+      const today = todayStr();
+      const { data: todayTxs } = await supabaseClient.from('transactions').select('*').eq('date', today);
+      const income = (todayTxs||[]).filter(t=>t.type==='income').reduce((s,t)=>s+parseFloat(t.amount||0), 0);
+      const expense = (todayTxs||[]).filter(t=>t.type==='expense').reduce((s,t)=>s+parseFloat(t.amount||0), 0);
+      const profit = income - expense;
+
+      const { count } = await supabaseClient.from('customers').select('*', { count: 'exact', head: true });
+      const { data: recent } = await supabaseClient.from('transactions').select('*').order('created_at', { ascending: false }).limit(10);
+
+      statsEl.innerHTML = `
+        <div class="stat-card income"><div class="stat-label">💚 รายรับวันนี้</div><div class="stat-value">฿${fmtMoney(income)}</div></div>
+        <div class="stat-card expense"><div class="stat-label">🔴 รายจ่ายวันนี้</div><div class="stat-value">฿${fmtMoney(expense)}</div></div>
+        <div class="stat-card profit"><div class="stat-label">${profit>=0?'💰 กำไร':'📉 ขาดทุน'}วันนี้</div><div class="stat-value">฿${fmtMoney(Math.abs(profit))}</div></div>
+        <div class="stat-card neutral"><div class="stat-label">👥 ลูกค้าทั้งหมด</div><div class="stat-value">${count || 0} คน</div></div>
+      `;
+
+      if(!recent || !recent.length) { tbody.innerHTML='<tr><td colspan="4" class="empty-state">ยังไม่มีรายการ</td></tr>'; return; }
+      tbody.innerHTML = recent.map(t=>`<tr>
+        <td>${fmtDate(t.date)}</td>
+        <td>${t.description}</td>
+        <td><span class="badge ${t.type==='income'?'badge-income':'badge-expense'}">${t.type==='income'?'รายรับ':'รายจ่าย'}</span></td>
+        <td class="${t.type==='income'?'text-income':'text-expense'}">฿ ${fmtMoney(t.amount)}</td>
+      </tr>`).join('');
+      return;
+    } catch (e) {
+      console.warn('Supabase dashboard error:', e);
+    }
+  }
+
+  // Fallback
+  const txs = DB.get('transactions');
+  const today = todayStr();
+  const todayTxs = txs.filter(t=>t.date===today);
+  const income = todayTxs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const expense = todayTxs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  const profit = income-expense;
+  const custs = DB.get('customers').length;
+
+  statsEl.innerHTML = `
+    <div class="stat-card income"><div class="stat-label">💚 รายรับวันนี้</div><div class="stat-value">฿${fmtMoney(income)}</div></div>
+    <div class="stat-card expense"><div class="stat-label">🔴 รายจ่ายวันนี้</div><div class="stat-value">฿${fmtMoney(expense)}</div></div>
+    <div class="stat-card profit"><div class="stat-label">${profit>=0?'💰 กำไร':'📉 ขาดทุน'}วันนี้</div><div class="stat-value">฿${fmtMoney(Math.abs(profit))}</div></div>
+    <div class="stat-card neutral"><div class="stat-label">👥 ลูกค้าทั้งหมด</div><div class="stat-value">${custs} คน</div></div>
+  `;
+  const recent = txs.slice().sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).slice(0,10);
+  if(!recent.length) { tbody.innerHTML='<tr><td colspan="4" class="empty-state">ยังไม่มีรายการ</td></tr>'; return; }
+  tbody.innerHTML = recent.map(t=>`<tr>
+    <td>${fmtDate(t.date)}</td>
+    <td>${t.desc}</td>
+    <td><span class="badge ${t.type==='income'?'badge-income':'badge-expense'}">${t.type==='income'?'รายรับ':'รายจ่าย'}</span></td>
+    <td class="${t.type==='income'?'text-income':'text-expense'}">฿ ${fmtMoney(t.amount)}</td>
+  </tr>`).join('');
+}
+
+// ============================================================
+// REPORT
+// ============================================================
+function setReportPeriod(period, btn) {
+  reportPeriod = period;
+  document.querySelectorAll('.period-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const cdr = document.getElementById('customDateRange');
+  cdr.style.display = period==='custom' ? 'flex' : 'none';
+  generateReport();
+}
+
+async function generateReport() {
+  const today = new Date();
+  let from, to;
+  if(reportPeriod==='day') { from=todayStr(); to=todayStr(); }
+  else if(reportPeriod==='month') {
+    const y=today.getFullYear(), m=String(today.getMonth()+1).padStart(2,'0');
+    from=`${y}-${m}-01`; to=todayStr();
+  } else if(reportPeriod==='year') {
+    from=`${today.getFullYear()}-01-01`; to=todayStr();
+  } else {
+    from=document.getElementById('reportFrom').value||todayStr();
+    to=document.getElementById('reportTo').value||todayStr();
+  }
+
+  const statsEl = document.getElementById('reportStats');
+  const tbody = document.getElementById('reportBody');
+
+  if (supabaseClient) {
+    try {
+      const { data: txs } = await supabaseClient.from('transactions').select('*').gte('date', from).lte('date', to).order('date', { ascending: false });
+      if (txs) {
+        const income = txs.filter(t=>t.type==='income').reduce((s,t)=>s+parseFloat(t.amount||0), 0);
+        const expense = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+parseFloat(t.amount||0), 0);
+        const profit = income - expense;
+
+        statsEl.innerHTML = `
+          <div class="stat-card income"><div class="stat-label">💚 รายรับรวม</div><div class="stat-value">฿${fmtMoney(income)}</div></div>
+          <div class="stat-card expense"><div class="stat-label">🔴 รายจ่ายรวม</div><div class="stat-value">฿${fmtMoney(expense)}</div></div>
+          <div class="stat-card profit"><div class="stat-label">${profit>=0?'💰 กำไร':'📉 ขาดทุน'}รวม</div><div class="stat-value">฿${fmtMoney(Math.abs(profit))}</div></div>
+          <div class="stat-card neutral"><div class="stat-label">📋 จำนวนรายการ</div><div class="stat-value">${txs.length} รายการ</div></div>
+        `;
+
+        if(!txs.length) { tbody.innerHTML='<tr><td colspan="4" class="empty-state">ไม่มีข้อมูลในช่วงนี้</td></tr>'; return; }
+        tbody.innerHTML = txs.map(t=>`<tr>
+          <td>${fmtDate(t.date)}</td>
+          <td>${t.description}</td>
+          <td><span class="badge ${t.type==='income'?'badge-income':'badge-expense'}">${t.type==='income'?'รายรับ':'รายจ่าย'}</span></td>
+          <td class="${t.type==='income'?'text-income':'text-expense'}">฿ ${fmtMoney(t.amount)}</td>
+        </tr>`).join('');
+        return;
+      }
+    } catch (e) {
+      console.warn('Supabase report error:', e);
+    }
+  }
+
+  // Fallback
+  const txs = DB.get('transactions');
+  const filtered = txs.filter(t=>t.date>=from && t.date<=to).sort((a,b)=>b.date.localeCompare(a.date));
+  const income = filtered.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const expense = filtered.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  const profit = income-expense;
+  statsEl.innerHTML = `
+    <div class="stat-card income"><div class="stat-label">💚 รายรับรวม</div><div class="stat-value">฿${fmtMoney(income)}</div></div>
+    <div class="stat-card expense"><div class="stat-label">🔴 รายจ่ายรวม</div><div class="stat-value">฿${fmtMoney(expense)}</div></div>
+    <div class="stat-card profit"><div class="stat-label">${profit>=0?'💰 กำไร':'📉 ขาดทุน'}รวม</div><div class="stat-value">฿${fmtMoney(Math.abs(profit))}</div></div>
+    <div class="stat-card neutral"><div class="stat-label">📋 จำนวนรายการ</div><div class="stat-value">${filtered.length} รายการ</div></div>
+  `;
+  if(!filtered.length) { tbody.innerHTML='<tr><td colspan="4" class="empty-state">ไม่มีข้อมูลในช่วงนี้</td></tr>'; return; }
+  tbody.innerHTML = filtered.map(t=>`<tr>
+    <td>${fmtDate(t.date)}</td>
+    <td>${t.desc}</td>
+    <td><span class="badge ${t.type==='income'?'badge-income':'badge-expense'}">${t.type==='income'?'รายรับ':'รายจ่าย'}</span></td>
+    <td class="${t.type==='income'?'text-income':'text-expense'}">฿ ${fmtMoney(t.amount)}</td>
+  </tr>`).join('');
+}
+
+async function exportCSV() {
+  let txs = [];
+  if (supabaseClient) {
+    try {
+      const { data } = await supabaseClient.from('transactions').select('*').order('date', { ascending: false });
+      if (data) txs = data.map(t => ({ date: t.date, desc: t.description, type: t.type==='income'?'รายรับ':'รายจ่าย', category: t.category, amount: t.amount }));
+    } catch (e) {
+      console.warn('Supabase export error:', e);
+    }
+  }
+
+  if (!txs.length) {
+    txs = DB.get('transactions').map(t => ({ date: t.date, desc: t.desc, type: t.type==='income'?'รายรับ':'รายจ่าย', category: t.category, amount: t.amount }));
+  }
+
+  const rows = [['วันที่','รายการ','ประเภท','หมวดหมู่','จำนวนเงิน']];
+  txs.forEach(t=>rows.push([t.date,t.desc,t.type,t.category,t.amount]));
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const blob = new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='รายรับ-รายจ่าย.csv'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('📤 ส่งออก CSV แล้ว');
+}
+
+// ============================================================
+// CUSTOMERS
+// ============================================================
+async function renderCustomers() {
+  const tbody = document.getElementById('customersBody');
+  let custs = [];
+
+  if (supabaseClient) {
+    try {
+      const { data } = await supabaseClient.from('customers').select('*, sales(grand_total)').order('name', { ascending: true });
+      if (data) {
+        custs = data.map(c => ({
+          id: c.id,
+          name: c.name,
+          phone: c.phone,
+          created_at: c.created_at,
+          total_sales: (c.sales||[]).reduce((s,x)=>s+parseFloat(x.grand_total||0), 0)
+        }));
+      }
+    } catch (e) {
+      console.warn('Supabase getCustomers error:', e);
+    }
+  }
+
+  if (!custs.length && !supabaseClient) {
+    const localCusts = DB.get('customers');
+    const sales = DB.get('sales');
+    custs = localCusts.map(c => ({
+      ...c,
+      total_sales: sales.filter(s=>s.custId==c.id).reduce((s,x)=>s+x.grand,0),
+      created_at: c.createdAt
+    }));
+  }
+
+  if(!custs.length) { tbody.innerHTML='<tr><td colspan="5" class="empty-state">ยังไม่มีลูกค้า</td></tr>'; return; }
+  tbody.innerHTML = custs.map((c,i)=>`<tr>
+    <td>${i+1}</td>
+    <td>${c.name}</td>
+    <td>${c.phone}</td>
+    <td>${fmtDate(c.created_at || c.createdAt)}</td>
+    <td class="text-income">฿ ${fmtMoney(c.total_sales || 0)}</td>
+  </tr>`).join('');
+}
+
+// ============================================================
+// SEARCH
+// ============================================================
+async function doSearch() {
+  const q = document.getElementById('searchQuery').value.trim().toLowerCase();
+  const from = document.getElementById('searchFrom').value;
+  const to = document.getElementById('searchTo').value;
+  const type = document.getElementById('searchType').value;
+  const tbody = document.getElementById('searchBody');
+  let txs = [];
+
+  if (supabaseClient) {
+    try {
+      let query = supabaseClient.from('transactions').select('*').order('date', { ascending: false });
+      if (from) query = query.gte('date', from);
+      if (to) query = query.lte('date', to);
+      if (type) query = query.eq('type', type);
+      if (q) query = query.or(`description.ilike.%${q}%,category.ilike.%${q}%`);
+      const { data } = await query;
+      if (data) {
+        txs = data.map(t => ({
+          date: t.date,
+          desc: t.description,
+          type: t.type,
+          category: t.category,
+          amount: parseFloat(t.amount || 0)
+        }));
+      }
+    } catch (e) {
+      console.warn('Supabase search error:', e);
+    }
+  }
+
+  if (!txs.length && !supabaseClient) {
+    txs = DB.get('transactions');
+    if(from) txs = txs.filter(t=>t.date>=from);
+    if(to) txs = txs.filter(t=>t.date<=to);
+    if(type) txs = txs.filter(t=>t.type===type);
+    if(q) txs = txs.filter(t=>(t.desc+t.category+t.amount).toLowerCase().includes(q));
+    txs.sort((a,b)=>b.date.localeCompare(a.date));
+  }
+
+  if(!txs.length) { tbody.innerHTML='<tr><td colspan="5" class="empty-state">ไม่พบข้อมูล</td></tr>'; return; }
+  tbody.innerHTML = txs.map(t=>`<tr>
+    <td>${fmtDate(t.date)}</td>
+    <td>${t.desc}</td>
+    <td><span class="badge ${t.type==='income'?'badge-income':'badge-expense'}">${t.type==='income'?'รายรับ':'รายจ่าย'}</span></td>
+    <td>${t.category}</td>
+    <td class="${t.type==='income'?'text-income':'text-expense'}">฿ ${fmtMoney(t.amount)}</td>
+  </tr>`).join('');
+}
+
+// ============================================================
+// NOTIFICATION SYSTEM
+// ============================================================
+function notifyCustomer(custId, desc, amount, qty, type) {
+  let notifs = DB.get('notifications');
+  notifs.push({ id:uid(), custId, desc, amount, qty, type, read:false, createdAt:new Date().toISOString() });
+  DB.set('notifications', notifs);
+}
+
+async function checkCustNotifications() {
+  if(!currentUser || currentUser.type!=='customer') return;
+  const listEl = document.getElementById('custNotifList');
+  let notifs = [];
+
+  if (supabaseClient) {
+    try {
+      const { data } = await supabaseClient.from('notifications').select('*').eq('customer_id', currentUser.id).eq('is_read', false).order('created_at', { ascending: false });
+      if (data) notifs = data;
+    } catch (e) {
+      console.warn('Supabase getNotifications error:', e);
+    }
+  }
+
+  if (!notifs.length && !supabaseClient) {
+    notifs = DB.get('notifications').filter(n=>n.custId==currentUser.id && !n.read);
+  }
+
+  if(!notifs.length) {
+    listEl.innerHTML='<div class="empty-state"><div class="empty-icon">🔔</div><div>ไม่มีการแจ้งเตือนใหม่</div></div>';
+    return;
+  }
+
+  listEl.innerHTML = notifs.map(n=>`
+    <div style="background:var(--yellow-light);border:2px solid var(--yellow);border-radius:10px;padding:14px;margin-bottom:10px;">
+      <div style="font-weight:700;font-size:0.95rem;">🔔 ${n.type==='sale'?'บันทึกการขายสับปะรด':'รายการใหม่'}</div>
+      <div style="font-size:0.85rem;margin-top:4px;">${n.description || n.desc}</div>
+      ${(n.quantity || n.qty)>0?`<div style="font-size:0.85rem;">จำนวน: <b>${n.quantity || n.qty} ลูก</b></div>`:''}
+      <div style="font-size:1.1rem;font-weight:800;color:var(--green-dark);margin-top:6px;">฿ ${fmtMoney(n.amount)}</div>
+      <div style="font-size:0.75rem;color:var(--gray-mid);margin-top:4px;">${new Date(n.created_at || n.createdAt).toLocaleString('th-TH')}</div>
+      <button class="btn btn-secondary btn-sm" style="margin-top:8px;" onclick="markNotifRead('${n.id}')">✓ รับทราบ</button>
+    </div>
+  `).join('');
+
+  if(notifs.length>0) {
+    const n = notifs[0];
+    showNotif('🔔 แจ้งเตือนจากแผง', `${n.description || n.desc}${(n.quantity || n.qty)>0?`\nจำนวน: ${n.quantity || n.qty} ลูก`:''}\nยอดเงิน: ฿${fmtMoney(n.amount)}`);
+  }
+}
+
+async function markNotifRead(id) {
+  if (supabaseClient) {
+    try {
+      await supabaseClient.from('notifications').update({ is_read: true }).eq('id', id);
+      showToast('✓ รับทราบการแจ้งเตือนแล้ว');
+      checkCustNotifications();
+      return;
+    } catch (e) {
+      console.warn('Supabase markNotifRead error:', e);
+    }
+  }
+
+  let notifs = DB.get('notifications');
+  const idx = notifs.findIndex(n=>n.id==id);
+  if(idx>=0) notifs[idx].read=true;
+  DB.set('notifications', notifs);
+  checkCustNotifications();
+}
+
+// ============================================================
+// CUSTOMER VIEWS
+// ============================================================
+async function renderCustHome() {
+  const p = await getTodayPrice();
+  const el = document.getElementById('custPriceDisplay');
+  el.innerHTML = p ? `
+    <div class="calc-size" style="text-align:center;padding:16px;">
+      <div class="calc-size-name" style="color:#2e7d32;">🍍 ลูกเล็ก</div>
+      <div style="font-size:1.5rem;font-weight:800;color:var(--green-dark);">฿${fmtMoney(p.small)}</div>
+      <div style="font-size:0.75rem;color:var(--gray-mid);">บาท/กก.</div>
+    </div>
+    <div class="calc-size" style="text-align:center;padding:16px;">
+      <div class="calc-size-name" style="color:#1565c0;">🍍 ลูกกลาง</div>
+      <div style="font-size:1.5rem;font-weight:800;color:var(--green-dark);">฿${fmtMoney(p.medium)}</div>
+      <div style="font-size:0.75rem;color:var(--gray-mid);">บาท/กก.</div>
+    </div>
+    <div class="calc-size" style="text-align:center;padding:16px;">
+      <div class="calc-size-name" style="color:#e65100;">🍍 ลูกใหญ่</div>
+      <div style="font-size:1.5rem;font-weight:800;color:var(--green-dark);">฿${fmtMoney(p.large)}</div>
+      <div style="font-size:0.75rem;color:var(--gray-mid);">บาท/กก.</div>
+    </div>
+  ` : '<div style="text-align:center;color:var(--gray-mid);padding:16px;grid-column:1/-1;">ยังไม่มีราคาประกาศวันนี้</div>';
+
+  let mySales = [];
+  if (supabaseClient) {
+    try {
+      const { data } = await supabaseClient.from('sales').select('*').eq('customer_id', currentUser.id);
+      if (data) {
+        mySales = data.map(s => ({
+          grand: parseFloat(s.grand_total || 0),
+          qty: parseInt(s.small_qty||0) + parseInt(s.medium_qty||0) + parseInt(s.large_qty||0)
+        }));
+      }
+    } catch (e) {
+      console.warn('Supabase custHome error:', e);
+    }
+  }
+
+  if (!mySales.length && !supabaseClient) {
+    mySales = DB.get('sales').filter(s=>s.custId==currentUser.id).map(s => ({
+      grand: s.grand,
+      qty: s.smallQty + s.mediumQty + s.largeQty
+    }));
+  }
+
+  const totalEarned = mySales.reduce((s,x)=>s+x.grand,0);
+  const totalQty = mySales.reduce((s,x)=>s+x.qty,0);
+  document.getElementById('custStats').innerHTML = `
+    <div class="stat-card income"><div class="stat-label">💰 ยอดเงินรวมของฉัน</div><div class="stat-value">฿${fmtMoney(totalEarned)}</div></div>
+    <div class="stat-card neutral"><div class="stat-label">🍍 สับปะรดรวมที่ขาย</div><div class="stat-value">${totalQty} ลูก</div></div>
+  `;
+}
+
+async function renderCustCalc() {
+  const p = await getTodayPrice();
+  document.getElementById('calcSmallPrice').textContent = p ? fmtMoney(p.small) : 'ยังไม่ประกาศ';
+  document.getElementById('calcMediumPrice').textContent = p ? fmtMoney(p.medium) : 'ยังไม่ประกาศ';
+  document.getElementById('calcLargePrice').textContent = p ? fmtMoney(p.large) : 'ยังไม่ประกาศ';
+}
+
+function calcPrice() {
+  const p = cachedPrice;
+  const ps = p?p.small:0, pm = p?p.medium:0, pl = p?p.large:0;
+  const sw = parseFloat(document.getElementById('calcSmallWt').value)||0;
+  const mw = parseFloat(document.getElementById('calcMediumWt').value)||0;
+  const lw = parseFloat(document.getElementById('calcLargeWt').value)||0;
+  const st = sw*ps, mt = mw*pm, lt = lw*pl;
+  document.getElementById('calcSmallResult').textContent = '฿ '+fmtMoney(st);
+  document.getElementById('calcMediumResult').textContent = '฿ '+fmtMoney(mt);
+  document.getElementById('calcLargeResult').textContent = '฿ '+fmtMoney(lt);
+  document.getElementById('calcGrandTotal').textContent = '฿ '+fmtMoney(st+mt+lt);
+}
+
+async function renderCustHistory() {
+  const statsEl = document.getElementById('custHistoryStats');
+  const tbody = document.getElementById('custHistoryBody');
+  let mySales = [];
+
+  if (supabaseClient) {
+    try {
+      const { data } = await supabaseClient.from('sales').select('*').eq('customer_id', currentUser.id).order('date', { ascending: false });
+      if (data) {
+        mySales = data.map(s => ({
+          date: s.date,
+          smallQty: parseInt(s.small_qty||0),
+          smallWt: parseFloat(s.small_weight||0),
+          mediumQty: parseInt(s.medium_qty||0),
+          mediumWt: parseFloat(s.medium_weight||0),
+          largeQty: parseInt(s.large_qty||0),
+          largeWt: parseFloat(s.large_weight||0),
+          grand: parseFloat(s.grand_total||0)
+        }));
+      }
+    } catch (e) {
+      console.warn('Supabase custHistory error:', e);
+    }
+  }
+
+  if (!mySales.length && !supabaseClient) {
+    mySales = DB.get('sales').filter(s=>s.custId==currentUser.id).sort((a,b)=>b.date.localeCompare(a.date));
+  }
+
+  const totalEarned = mySales.reduce((s,x)=>s+x.grand,0);
+  const totalQty = mySales.reduce((s,x)=>s+x.smallQty+x.mediumQty+x.largeQty,0);
+  statsEl.innerHTML = `
+    <div class="stat-card income"><div class="stat-label">💰 รายได้รวมทั้งหมด</div><div class="stat-value">฿${fmtMoney(totalEarned)}</div></div>
+    <div class="stat-card neutral"><div class="stat-label">🍍 จำนวนรายการขาย</div><div class="stat-value">${mySales.length} ครั้ง</div></div>
+    <div class="stat-card profit"><div class="stat-label">🍍 สับปะรดรวม</div><div class="stat-value">${totalQty} ลูก</div></div>
+  `;
+  if(!mySales.length) { tbody.innerHTML='<tr><td colspan="6" class="empty-state">ยังไม่มีประวัติการขาย</td></tr>'; return; }
+  tbody.innerHTML = mySales.map(s=>`<tr>
+    <td>${fmtDate(s.date)}</td>
+    <td>${s.smallQty} ลูก<br><small>${s.smallWt} กก.</small></td>
+    <td>${s.mediumQty} ลูก<br><small>${s.mediumWt} กก.</small></td>
+    <td>${s.largeQty} ลูก<br><small>${s.largeWt} กก.</small></td>
+    <td>${s.smallQty+s.mediumQty+s.largeQty} ลูก</td>
+    <td class="text-income">฿ ${fmtMoney(s.grand)}</td>
+  </tr>`).join('');
+}
+
+function loadProfile() {
+  if (!currentUser) return;
+  document.getElementById('profileName').value = currentUser.name || '';
+  document.getElementById('profilePhone').value = currentUser.phone || '';
+  document.getElementById('profileAddr').value = currentUser.addr || '';
+}
+
+async function saveProfile() {
+  if (!currentUser) return;
+  const name = document.getElementById('profileName').value.trim();
+  const phone = document.getElementById('profilePhone').value.trim();
+  const addr = document.getElementById('profileAddr').value.trim();
+
+  if (supabaseClient) {
+    try {
+      const { error } = await supabaseClient.from('customers').update({ name, phone, address: addr }).eq('id', currentUser.id);
+      if (error) throw error;
+      showToast('✅ บันทึกข้อมูลลง Supabase สำเร็จ');
+    } catch (e) {
+      console.error('Supabase update profile error:', e);
+      showToast('❌ Supabase บันทึกไม่สำเร็จ: ' + parseSupabaseError(e));
+      return;
+    }
+  }
+
+  currentUser.name = name;
+  currentUser.phone = phone;
+  currentUser.addr = addr;
+
+  let custs = DB.get('customers');
+  const idx = custs.findIndex(c=>c.id==currentUser.id);
+  if(idx>=0) {
+    custs[idx].name = name;
+    custs[idx].phone = phone;
+    custs[idx].addr = addr;
+    DB.set('customers', custs);
+  }
+
+  document.getElementById('headerUserName').textContent = '👤 '+currentUser.name;
+  document.getElementById('custWelcomeName').textContent = currentUser.name;
+  if (!supabaseClient) showToast('✅ บันทึกข้อมูลสำเร็จ (Offline)');
+}
+
+// ============================================================
+// MODALS & TOASTS
+// ============================================================
+function showNotif(title, body, icon='🔔') {
+  document.getElementById('notifIcon').textContent=icon;
+  document.getElementById('notifTitle').textContent=title;
+  document.getElementById('notifBody').textContent=body;
+  document.getElementById('notifOverlay').classList.add('show');
+}
+function closeNotif() { document.getElementById('notifOverlay').classList.remove('show'); }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent=msg; t.style.display='block';
+  setTimeout(()=>{ t.style.display='none'; }, 2800);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+document.addEventListener('DOMContentLoaded', async ()=>{
+  document.getElementById('priceDate').value = todayStr();
+  document.getElementById('txDate').value = todayStr();
+  document.getElementById('saleDate').value = todayStr();
+  
+  // Init Supabase if config exists
+  initSupabase();
+  
+  await renderLanding();
+  // Enter key for auth
+  document.getElementById('ownerEmail').addEventListener('keydown',e=>{ if(e.key==='Enter') ownerLogin(); });
+  document.getElementById('custPhone').addEventListener('keydown',e=>{ if(e.key==='Enter') customerLogin(); });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🛠️ เครื่องมือทดสอบและตรวจสอบการเชื่อมต่อ Supabase</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --green-dark: #1B4332;
+    --green-mid: #2D6A4F;
+    --green-light: #52B788;
+    --yellow: #F5A623;
+    --red: #E63946;
+    --gray-light: #F8F9FA;
+    --gray-border: #E2E8F0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Sarabun', sans-serif; background: #F0FDF4; color: #1A202C; padding: 24px 16px; min-height: 100vh; }
+  .container { max-width: 760px; margin: 0 auto; background: white; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); padding: 28px; border: 1px solid #DCFCE7; }
+  h1 { font-size: 1.4rem; font-weight: 800; color: var(--green-dark); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  p.subtitle { font-size: 0.88rem; color: #4A5568; margin-bottom: 20px; line-height: 1.5; }
+  
+  .card { background: var(--gray-light); border: 1px solid var(--gray-border); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+  .card-title { font-weight: 700; font-size: 0.98rem; color: var(--green-dark); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  
+  .form-group { margin-bottom: 14px; }
+  label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 6px; }
+  input[type="text"] { width: 100%; padding: 11px 14px; border: 1.5px solid #CBD5E0; border-radius: 8px; font-family: 'Sarabun', sans-serif; font-size: 0.9rem; }
+  input[type="text"]:focus { outline: none; border-color: var(--green-light); }
+  small { font-size: 0.76rem; color: #718096; margin-top: 4px; display: block; }
+  
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .btn { border: none; border-radius: 8px; padding: 11px 22px; font-family: 'Sarabun', sans-serif; font-size: 0.92rem; font-weight: 700; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--green-dark); color: white; }
+  .btn-primary:hover { background: var(--green-mid); }
+  .btn-warning { background: var(--yellow); color: white; }
+  .btn-warning:hover { opacity: 0.9; }
+  .btn-secondary { background: #E2E8F0; color: #2D3748; }
+  .btn-secondary:hover { background: #CBD5E0; }
+  
+  .log-box { background: #0F172A; color: #F8FAFC; border-radius: 10px; padding: 16px; font-family: 'Courier New', monospace; font-size: 0.84rem; min-height: 140px; max-height: 380px; overflow-y: auto; line-height: 1.6; white-space: pre-wrap; margin-top: 14px; }
+  .log-success { color: #4ADE80; font-weight: 700; }
+  .log-error { color: #F87171; font-weight: 700; }
+  .log-warn { color: #FBBF24; }
+  .log-info { color: #38BDF8; }
+
+  .status-badge { display: inline-block; padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; font-weight: 700; margin-bottom: 12px; }
+  .badge-connected { background: #DCFCE7; color: #166534; border: 1px solid #86EFAC; }
+  .badge-disconnected { background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; }
+
+  .step-list { list-style: none; counter-reset: step; }
+  .step-list li { counter-increment: step; position: relative; padding-left: 32px; margin-bottom: 12px; font-size: 0.88rem; line-height: 1.5; }
+  .step-list li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 22px; height: 22px; background: var(--green-dark); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🍍 ระบบตรวจสอบและทดสอบส่งข้อมูลเข้า Supabase</h1>
+  <p class="subtitle">หน้านี้จะช่วยคุณทดสอบว่าหน้าเว็บสามารถ <b>บันทึก (INSERT)</b> และ <b>อ่าน (SELECT)</b> ข้อมูลไปยัง Supabase ได้จริงหรือไม่ พร้อมวิเคราะห์ปัญหาให้อัตโนมัติ</p>
+
+  <!-- FORM CONFIG -->
+  <div class="card">
+    <div class="card-title">⚙️ กำหนดค่าเชื่อมต่อ Supabase</div>
+    
+    <div class="form-group">
+      <label>1. Supabase Project URL</label>
+      <input type="text" id="supaUrl" value="https://vxriedouhtqcmfagithk.supabase.co" placeholder="https://vxriedouhtqcmfagithk.supabase.co">
+    </div>
+
+    <div class="form-group">
+      <label>2. Supabase API Key (anon / public key)</label>
+      <input type="text" id="supaKey" placeholder="วาง anon key ที่ขึ้นต้นด้วย eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+      <small>⚠️ ห้ามใส่รหัสผ่านฐานข้อมูล (Database Password) ให้ใส่ค่า <b>anon public key</b> จาก Supabase > Project Settings ⚙️ > API เท่านั้นค่ะ</small>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="runDiagnostics()">🚀 กดทดสอบส่งข้อมูลจำลองเข้า Supabase เดี๋ยวนี้</button>
+      <button class="btn btn-warning" onclick="saveAndOpenMainApp()">💾 บันทึกและเปิดหน้าเว็บหลัก</button>
+    </div>
+  </div>
+
+  <!-- DIAGNOSTIC LOGS -->
+  <div class="card">
+    <div class="card-title">📋 ผลการตรวจสอบและบันทึกข้อมูล (Live Log)</div>
+    <div id="statusBadgeContainer">
+      <span class="status-badge badge-disconnected" id="connBadge">ยังไม่ได้เริ่มทดสอบ</span>
+    </div>
+    <div class="log-box" id="logBox">กดปุ่ม "🚀 กดทดสอบส่งข้อมูลจำลองเข้า Supabase เดี๋ยวนี้" เพื่อเริ่มการตรวจสอบ...</div>
+  </div>
+
+  <!-- HELP & GUIDE -->
+  <div class="card" style="background:#FFFBEB;border-color:#FDE68A;">
+    <div class="card-title" style="color:#92400E;">💡 หากทดสอบแล้วติดข้อผิดพลาด (วิธีแก้ปัญหา):</div>
+    <ul class="step-list">
+      <li><b>หากขึ้นว่า "Invalid API key" หรือ "JWT expired":</b> แสดงว่าคัดลอก anon key มาไม่ครบ หรือนำรหัสผ่านฐานข้อมูลมาใส่แทน ให้ไปที่ Supabase > Project Settings ⚙️ > API แล้วก๊อปปี้ <b>anon public key</b> มาวางใหม่</li>
+      <li><b>หากขึ้นว่า "row-level security (RLS)":</b> แสดงว่าติดสิทธิ์ RLS ให้เปิดแท็บ Supabase > เมนู <b>SQL Editor</b> > ก๊อปปี้โค้ดจากไฟล์ <code>fix_supabase_rls.sql</code> ไปวางแล้วกด <b>RUN</b> สีเขียว</li>
+      <li><b>ตรวจสอบตารางใน Supabase:</b> เมื่อกดทดสอบสำเร็จ ให้ไปที่หน้า Supabase > เมนู <b>Table Editor</b> คลิกดูตาราง <code>pineapple_prices</code>, <code>customers</code>, <code>sales</code>, <code>transactions</code>, <code>notifications</code> จะเห็นข้อมูลปรากฏขึ้นมาทันทีค่ะ!</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+// โหลดค่าจาก LocalStorage เดิมถ้ามี
+window.addEventListener('DOMContentLoaded', () => {
+  const savedUrl = localStorage.getItem('pine_supabase_url') || 'https://vxriedouhtqcmfagithk.supabase.co';
+  const savedKey = localStorage.getItem('pine_supabase_key') || 'sb_publishable_C3m6N9EKT4pqpE1gIMiVwQ_rEDSLggz';
+  document.getElementById('supaUrl').value = savedUrl;
+  document.getElementById('supaKey').value = savedKey;
+  if (savedKey) {
+    document.getElementById('connBadge').className = 'status-badge badge-connected';
+    document.getElementById('connBadge').textContent = '⚡ มีการบันทึก anon key ไว้แล้ว (พร้อมกดทดสอบ)';
+  }
+});
+
+function log(msg, type='info') {
+  const box = document.getElementById('logBox');
+  const time = new Date().toLocaleTimeString('th-TH');
+  let prefix = `[${time}] `;
+  let styledMsg = prefix + msg;
+  
+  if (type === 'success') styledMsg = `<span class="log-success">✅ ${styledMsg}</span>\n`;
+  else if (type === 'error') styledMsg = `<span class="log-error">❌ ${styledMsg}</span>\n`;
+  else if (type === 'warn') styledMsg = `<span class="log-warn">⚠️ ${styledMsg}</span>\n`;
+  else styledMsg = `<span class="log-info">ℹ️ ${styledMsg}</span>\n`;
+  
+  box.innerHTML += styledMsg;
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('logBox').innerHTML = '';
+}
+
+async function runDiagnostics() {
+  clearLog();
+  const url = document.getElementById('supaUrl').value.trim();
+  const key = document.getElementById('supaKey').value.trim();
+  const badge = document.getElementById('connBadge');
+
+  if (!url) {
+    log('กรุณากรอก Supabase Project URL', 'error');
+    return;
+  }
+  if (!key) {
+    log('กรุณากรอก Supabase API Key (anon public key)', 'error');
+    log('👉 ดูได้จาก Supabase > Project Settings (⚙️) > API > Project API keys (anon public)', 'warn');
+    return;
+  }
+
+  log(`เริ่มทดสอบการเชื่อมต่อไปยัง: ${url}`);
+  log(`API Key ความยาว: ${key.length} ตัวอักษร`);
+
+  if (!key.startsWith('ey') && !key.startsWith('sbp_')) {
+    log('คำเตือน: API Key ปกติจะขึ้นต้นด้วย eyJhbGciOi... กรุณาตรวจสอบว่าไม่ได้นำ Database Password มาใส่แทน anon key', 'warn');
+  }
+
+  let client = null;
+  try {
+    client = window.supabase.createClient(url, key);
+    log('สร้าง Supabase Client สำเร็จ', 'success');
+  } catch (err) {
+    log('สร้าง Supabase Client ล้มเหลว: ' + err.message, 'error');
+    badge.className = 'status-badge badge-disconnected';
+    badge.textContent = '❌ ล้มเหลว';
+    return;
+  }
+
+  // 1. ตรวจสอบตาราง pineapple_prices
+  log('--- ขั้นตอนที่ 1: ตรวจสอบตาราง pineapple_prices (ราคาสับปะรด) ---');
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const { error: pErr } = await client.from('pineapple_prices').upsert([
+      { date: today, price_small: 10.00, price_medium: 15.00, price_large: 20.00 }
+    ], { onConflict: 'date' });
+
+    if (pErr) throw pErr;
+    log(`บันทึกราคาประจำวัน (${today}) ลงตาราง pineapple_prices สำเร็จ!`, 'success');
+  } catch (err) {
+    handleError('pineapple_prices', err);
+    return;
+  }
+
+  // 2. ตรวจสอบตาราง customers
+  log('--- ขั้นตอนที่ 2: ตรวจสอบตาราง customers (ลูกค้า) ---');
+  let customerId = null;
+  try {
+    const testPhone = '089-999-9999';
+    let { data: cust, error: cErr } = await client.from('customers').select('*').eq('phone', testPhone).maybeSingle();
+    if (cErr) throw cErr;
+
+    if (!cust) {
+      const { data: newC, error: insErr } = await client.from('customers').insert([
+        { name: 'ลูกค้าทดสอบระบบ Supabase', phone: testPhone, address: 'สวนสับปะรดทดสอบ' }
+      ]).select().single();
+      if (insErr) throw insErr;
+      customerId = newC.id;
+      log(`เพิ่มลูกค้าใหม่ (ID: ${customerId}) ลงตาราง customers สำเร็จ!`, 'success');
+    } else {
+      customerId = cust.id;
+      log(`พบลูกค้าเดิม (ID: ${customerId}) ในตาราง customers พร้อมใช้งาน!`, 'success');
+    }
+  } catch (err) {
+    handleError('customers', err);
+    return;
+  }
+
+  // 3. ตรวจสอบตาราง sales
+  log('--- ขั้นตอนที่ 3: ตรวจสอบตาราง sales (รายการขาย) ---');
+  let saleId = null;
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const { data: saleData, error: sErr } = await client.from('sales').insert([{
+      date: today,
+      customer_id: customerId,
+      small_qty: 10, small_weight: 10.00, small_total: 100.00,
+      medium_qty: 10, medium_weight: 10.00, medium_total: 150.00,
+      large_qty: 10, large_weight: 10.00, large_total: 200.00,
+      grand_total: 450.00
+    }]).select().single();
+
+    if (sErr) throw sErr;
+    saleId = saleData.id;
+    log(`บันทึกรายการขาย (ID: ${saleId}) ยอดเงิน 450.00 บาท ลงตาราง sales สำเร็จ!`, 'success');
+  } catch (err) {
+    handleError('sales', err);
+    return;
+  }
+
+  // 4. ตรวจสอบตาราง transactions
+  log('--- ขั้นตอนที่ 4: ตรวจสอบตาราง transactions (รายรับ-รายจ่าย) ---');
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const { error: tErr } = await client.from('transactions').insert([{
+      date: today,
+      type: 'income',
+      category: 'ขายสับปะรด',
+      description: 'ทดสอบบันทึกรายรับเข้า Supabase (450 บาท)',
+      amount: 450.00,
+      customer_id: customerId,
+      sale_id: saleId
+    }]);
+
+    if (tErr) throw tErr;
+    log('บันทึกรายการบัญชีลงตาราง transactions สำเร็จ!', 'success');
+  } catch (err) {
+    handleError('transactions', err);
+    return;
+  }
+
+  // 5. ตรวจสอบตาราง notifications
+  log('--- ขั้นตอนที่ 5: ตรวจสอบตาราง notifications (การแจ้งเตือน) ---');
+  try {
+    const { error: nErr } = await client.from('notifications').insert([{
+      customer_id: customerId,
+      type: 'sale',
+      title: 'แจ้งเตือนทดสอบระบบ',
+      description: 'ทดสอบส่งข้อมูลเข้าตาราง notifications',
+      quantity: 30,
+      amount: 450.00,
+      is_read: false
+    }]);
+
+    if (nErr) throw nErr;
+    log('บันทึกการแจ้งเตือนลงตาราง notifications สำเร็จ!', 'success');
+  } catch (err) {
+    handleError('notifications', err);
+    return;
+  }
+
+  // 6. บันทึกค่าลง LocalStorage
+  localStorage.setItem('pine_supabase_url', url);
+  localStorage.setItem('pine_supabase_key', key);
+
+  badge.className = 'status-badge badge-connected';
+  badge.textContent = '🎉 เชื่อมต่อและส่งข้อมูลเข้า Supabase สำเร็จ 100% ครบทุกตาราง!';
+  log('====================================================', 'info');
+  log('🎉 ยินดีด้วยค่ะ! ข้อมูลจำลองได้ถูกส่งเข้าไปยัง Supabase เรียบร้อยแล้ว', 'success');
+  log('👉 ตอนนี้คุณสามารถไปที่ Supabase > Table Editor เพื่อดูข้อมูลที่เพิ่งส่งเข้าไปได้เลยค่ะ!', 'success');
+  log('👉 และสามารถกดปุ่ม "💾 บันทึกและเปิดหน้าเว็บหลัก" ด้านบนเพื่อเริ่มใช้งานหน้าเว็บได้ทันทีค่ะ', 'success');
+}
+
+function handleError(tableName, err) {
+  const badge = document.getElementById('connBadge');
+  badge.className = 'status-badge badge-disconnected';
+  badge.textContent = `❌ เกิดข้อผิดพลาดที่ตาราง ${tableName}`;
+
+  log(`เกิดข้อผิดพลาดที่ตาราง [${tableName}]: ${err.message || err}`, 'error');
+
+  if (err.message && (err.message.includes('row-level security') || err.message.includes('policy') || err.code === '42501')) {
+    log('💡 สาเหตุ: ตารางติดสิทธิ์ Row Level Security (RLS) ใน Supabase ทำให้ไม่สามารถ INSERT ข้อมูลได้', 'warn');
+    log('👉 วิธีแก้: ไปที่ Supabase > เมนู SQL Editor > นำโค้ดในไฟล์ fix_supabase_rls.sql ไปวางแล้วกดปุ่ม RUN สีเขียวค่ะ', 'warn');
+  } else if (err.message && (err.message.includes('relation') || err.message.includes('does not exist'))) {
+    log(`💡 สาเหตุ: ไม่พบตาราง ${tableName} ใน Supabase`, 'warn');
+    log('👉 วิธีแก้: ไปที่ Supabase > SQL Editor > นำโค้ดในไฟล์ supabase_schema.sql ไปวางแล้วกด RUN เพื่อสร้างตารางค่ะ', 'warn');
+  } else if (err.message && err.message.includes('Invalid API key')) {
+    log('💡 สาเหตุ: API Key ไม่ถูกต้อง กรุณาคัดลอก anon public key จากหน้า Supabase Settings > API มาวางใหม่', 'warn');
+  }
+}
+
+function saveAndOpenMainApp() {
+  const url = document.getElementById('supaUrl').value.trim();
+  const key = document.getElementById('supaKey').value.trim();
+  if (url && key) {
+    localStorage.setItem('pine_supabase_url', url);
+    localStorage.setItem('pine_supabase_key', key);
+  }
+  window.location.href = 'index.html';
+}
+</script>
+</body>
+</html>
